@@ -746,6 +746,12 @@ footer p {
   margin: 0;
 }
 
+footer .company {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
 footer a {
   white-space: nowrap;
 }
