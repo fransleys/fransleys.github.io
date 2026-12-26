@@ -1,7 +1,5 @@
-/* fluid.css — a motion-first take on fransleys.be.
-   Same content and palette as styles.css, rebuilt around springs, materials
-   and direct manipulation. Springs live in fluid.js; the easing curves below
-   are generated from them and injected as --spring-* variables. */
+/* fluid.css: homepage styles for fransleys.be.
+   Same palette as styles.css. The photo viewer's springs live in fluid.js. */
 
 :root {
   color-scheme: dark;
@@ -17,12 +15,7 @@
   --max-width: 1120px;
   --radius: 20px;
   --radius-sm: 12px;
-
-  /* Overwritten by fluid.js with curves sampled from the spring solver. */
-  --spring-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --spring-dur: 600ms;
-  --spring-lively-ease: cubic-bezier(0.2, 0.9, 0.25, 1.15);
-  --spring-lively-dur: 600ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 * {
@@ -54,20 +47,13 @@ a {
   text-decoration: none;
 }
 
-/* Anything with data-press reacts on pointer-down. The scale is driven by a
-   spring in JS through --press, so it can be interrupted mid-flight. */
-[data-press] {
-  transform: scale(var(--press, 1));
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
 
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
-/* ---------- Type: tracking tightens as size grows, leading shrinks ---------- */
+/* ---------- Type ---------- */
 
 h1,
 h2,
@@ -124,8 +110,8 @@ footer {
   border-radius: var(--radius);
   background: var(--surface);
   transition:
-    border-color 0.3s var(--spring-ease),
-    background-color 0.3s var(--spring-ease);
+    border-color 0.3s var(--ease),
+    background-color 0.3s var(--ease);
 }
 
 @media (hover: hover) {
@@ -197,7 +183,7 @@ nav a {
   border-radius: 999px;
   color: var(--muted);
   font-size: 0.9rem;
-  transition: color 0.25s ease;
+  transition: color 0.25s ease, background-color 0.25s ease;
 }
 
 nav a:hover,
@@ -205,32 +191,8 @@ nav a[aria-current] {
   color: var(--text);
 }
 
-.nav-pill {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 0;
-  margin-left: 4px;
-  width: 0;
-  border-radius: 999px;
+nav a[aria-current] {
   background: rgba(243, 240, 233, 0.12);
-  opacity: 0;
-  will-change: transform, width;
-}
-
-/* ---------- Reveal: elements arrive along one path, on a spring ---------- */
-
-.js .reveal {
-  opacity: 0;
-  transform: translate3d(0, 22px, 0);
-}
-
-.js .reveal.in {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.5s ease calc(var(--i, 0) * 70ms),
-    transform var(--spring-dur) var(--spring-ease) calc(var(--i, 0) * 70ms);
 }
 
 /* ---------- Hero ---------- */
@@ -254,7 +216,6 @@ nav a[aria-current] {
 }
 
 .bio,
-.section-heading > p:last-child,
 .contact > div > p:last-child {
   max-width: 41rem;
   color: var(--muted);
@@ -277,12 +238,6 @@ nav a[aria-current] {
   border-radius: 999px;
   font-size: 0.92rem;
   font-weight: 600;
-}
-
-.button-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #101207;
 }
 
 .portrait {
@@ -326,30 +281,31 @@ nav a[aria-current] {
   max-width: 48rem;
 }
 
-.section-heading > p:last-child {
-  margin: 1.5rem 0 0;
-}
-
-.career-timeline {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin: 2.5rem 0 0;
+.career-list {
+  margin: 3rem 0 0;
   padding: 0;
   list-style: none;
 }
 
 .career-step {
-  min-width: 0;
   display: grid;
-  align-content: start;
-  gap: 1.75rem;
-  padding: 1.75rem;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(1.25rem, 4vw, 3.5rem);
+  padding: 2rem 0;
+  border-top: 1px solid var(--border-soft);
 }
 
-.career-next-step {
-  grid-column: 1 / -1;
-  border-style: dashed;
+.career-meta {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.career-period {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
 }
 
 .company-journey {
@@ -357,7 +313,6 @@ nav a[aria-current] {
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  align-content: flex-start;
 }
 
 .company-mark {
@@ -380,98 +335,45 @@ nav a[aria-current] {
 .company-mark.qualtrics { color: #c6a8ff; }
 .company-mark.piesync { color: #ffcb6b; }
 .company-mark.hubspot { color: #ff8f70; }
-.company-mark.maiven { color: var(--accent); text-decoration: none; }
-.company-mark.next-chapter { color: var(--accent); border-style: dashed; }
+.company-mark.maiven { color: var(--accent); }
 
 .company-arrow {
   color: var(--muted);
 }
 
-.career-period {
-  flex-basis: 100%;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
-}
-
-.career-story {
-  display: grid;
-  grid-template-columns: 2rem 1fr;
-  gap: 1rem;
-}
-
-.career-number,
-.skill-number,
-.beyond-number {
-  color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-}
-
-.career-number {
-  padding-top: 0.4rem;
-}
-
 .career-story p {
-  max-width: 35rem;
+  max-width: 38rem;
   margin: 0.65rem 0 0;
   color: var(--muted);
   font-size: 0.95rem;
   line-height: 1.55;
 }
 
-.career-next-step .career-story p {
-  max-width: 48rem;
-}
-
-.career-next-link {
-  display: inline-flex;
-  gap: 8px;
-  margin-top: 1.25rem;
-  padding: 4px 0;
-  font-size: 0.85rem;
-  transition: gap 0.4s var(--spring-ease), color 0.25s ease;
-}
-
-.career-next-link:hover {
-  gap: 14px;
-  color: var(--accent);
-}
-
 /* ---------- How I work ---------- */
 
-.how-heading {
-  max-width: 52rem;
-}
-
-.skill-grid {
+.how-columns {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 2.5rem;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  margin-top: 3rem;
 }
 
-.skill-card {
-  min-height: 15rem;
-  padding: clamp(1.5rem, 3vw, 2rem);
-}
-
-.skill-number {
-  display: block;
-  margin-bottom: 1.6rem;
-}
-
-.skill-card h3 {
-  font-size: clamp(1.5rem, 2.3vw, 2rem);
-  line-height: 1.1;
-}
-
-.skill-card > p {
-  max-width: 31rem;
-  margin: 0.75rem 0 0;
+.how-prose p {
+  max-width: 38rem;
+  margin: 0 0 1.25rem;
   color: var(--muted);
+}
+
+.how-prose p:first-child {
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1.45;
+}
+
+.languages p {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
 }
 
 .language-chips {
@@ -499,7 +401,6 @@ nav a[aria-current] {
   background: rgba(243, 240, 233, 0.05);
 }
 
-/* The tooltip grows out of the chip it belongs to. */
 .language-tooltip {
   position: absolute;
   z-index: 5;
@@ -519,7 +420,7 @@ nav a[aria-current] {
   transform-origin: 50% 100%;
   transition:
     opacity 0.18s ease,
-    transform var(--spring-lively-dur) var(--spring-lively-ease);
+    transform 0.35s var(--ease);
 }
 
 .language-chip:hover .language-tooltip,
@@ -530,18 +431,8 @@ nav a[aria-current] {
 
 /* ---------- Beyond work ---------- */
 
-.beyond-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
-  gap: 3.5rem;
-  align-items: end;
+.beyond-screen .section-heading {
   margin-bottom: 2.75rem;
-}
-
-.beyond-heading > p {
-  max-width: 28rem;
-  margin: 0;
-  color: var(--muted);
 }
 
 .beyond-grid {
@@ -562,7 +453,7 @@ nav a[aria-current] {
 }
 
 .beyond-copy h3 {
-  margin: 2.25rem 0 0.65rem;
+  margin: 0 0 0.65rem;
   font-size: clamp(1.45rem, 2.2vw, 2rem);
   line-height: 1.1;
 }
@@ -718,7 +609,7 @@ nav a[aria-current] {
   justify-content: space-between;
   padding: 1.1rem 0;
   border-bottom: 1px solid var(--border-soft);
-  transition: padding 0.45s var(--spring-ease), color 0.25s ease;
+  transition: padding 0.45s var(--ease), color 0.25s ease;
 }
 
 .contact-links a:first-child {
@@ -906,9 +797,8 @@ footer a {
 @media (max-width: 800px) {
   .hero,
   .contact,
-  .beyond-heading,
-  .career-timeline,
-  .skill-grid,
+  .career-step,
+  .how-columns,
   .beyond-grid {
     grid-template-columns: 1fr;
   }
@@ -930,20 +820,12 @@ footer a {
     gap: 3rem;
   }
 
-  .beyond-heading {
-    gap: 1.25rem;
-  }
-
   #photography {
     display: flex;
   }
 
   #photography .photo-gallery {
     padding: 0 1.25rem 1.25rem;
-  }
-
-  .beyond-copy h3 {
-    margin-top: 1.25rem;
   }
 }
 
@@ -962,10 +844,6 @@ footer a {
 
   .section {
     padding: 4.5rem 0;
-  }
-
-  .career-step {
-    padding: 1.5rem;
   }
 
   .language-chip {
@@ -1002,22 +880,9 @@ footer a {
     scroll-behavior: auto;
   }
 
-  /* Slides and springs become short cross-fades. */
-  .js .reveal {
-    transform: none;
-  }
-
-  .js .reveal.in {
-    transition: opacity 0.3s ease;
-  }
-
   .language-tooltip {
     transform: translate(-50%, 0);
     transition: opacity 0.15s ease;
-  }
-
-  [data-press] {
-    transform: none;
   }
 }
 
@@ -1056,7 +921,7 @@ footer a {
     --muted: #cfd0d4;
   }
 
-  .nav-pill {
+  nav a[aria-current] {
     background: rgba(243, 240, 233, 0.28);
   }
 }

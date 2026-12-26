@@ -1,15 +1,10 @@
-/* Fluid motion for fransleys.be
+/* fransleys.be
  *
- * A small spring engine (damping ratio + response, as in Apple's
- * "Designing Fluid Interfaces") drives everything that responds to touch:
- * press feedback, the nav pill, and the photo viewer. Springs are
- * interruptible: you can grab one mid-flight and it carries on from where
- * it is, with the velocity you give it.
+ * Header state, the current-section marker in the nav, and the photo viewer.
+ * The viewer runs on a small spring engine (damping ratio + response), so a
+ * photo can be grabbed mid-flight and carries on with the velocity you give it.
  */
 (() => {
-  const root = document.documentElement;
-  root.classList.add("js");
-
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -112,153 +107,28 @@
     }
   }
 
-  /* A spring's step response, sampled into a CSS linear() easing, so plain
-     CSS transitions (reveals, tooltips, hovers) share the same feel. */
-  function springCurve(response, damping) {
-    const omega = (2 * Math.PI) / response;
-    const h = 1 / 240;
-    let x = 0;
-    let v = 0;
-    const samples = [0];
-    let t = 0;
-    let settledFor = 0;
-    while (t < 3 && settledFor < 0.1) {
-      v += (-omega * omega * (x - 1) - 2 * damping * omega * v) * h;
-      x += v * h;
-      t += h;
-      samples.push(x);
-      settledFor = Math.abs(x - 1) < 0.002 && Math.abs(v) < 0.01 ? settledFor + h : 0;
-    }
-    const points = 40;
-    const out = [];
-    for (let i = 0; i <= points; i++) {
-      const value = samples[Math.min(samples.length - 1, Math.round((i / points) * (samples.length - 1)))];
-      out.push(+value.toFixed(4));
-    }
-    out[out.length - 1] = 1;
-    return { easing: `linear(${out.join(", ")})`, duration: Math.round(t * 1000) };
-  }
-
-  const smooth = springCurve(0.5, 1);
-  const lively = springCurve(0.45, 0.72);
-  root.style.setProperty("--spring-ease", smooth.easing);
-  root.style.setProperty("--spring-dur", `${smooth.duration}ms`);
-  root.style.setProperty("--spring-lively-ease", lively.easing);
-  root.style.setProperty("--spring-lively-dur", `${lively.duration}ms`);
-
-  /* ---------- Press feedback: respond on pointer-down, not on release ---------- */
-
-  const pressed = new Map();
-
-  function pressSpring(el) {
-    let spring = pressed.get(el);
-    if (!spring) {
-      spring = new Spring(1, { response: 0.2, damping: 1 }, (v) => el.style.setProperty("--press", v.toFixed(4)));
-      pressed.set(el, spring);
-    }
-    return spring;
-  }
-
-  document.addEventListener("pointerdown", (event) => {
-    if (event.button > 0) return;
-    const el = event.target.closest("[data-press]");
-    if (!el) return;
-    const width = el.offsetWidth || 100;
-    const scale = Math.max(0.93, 1 - 14 / width);
-    pressSpring(el).to(scale, { response: 0.2, damping: 1 });
-    el.dataset.pressed = "";
-  });
-
-  function releasePress() {
-    for (const [el, spring] of pressed) {
-      if (el.dataset.pressed === undefined) continue;
-      delete el.dataset.pressed;
-      // Released with a little momentum, so a touch of overshoot.
-      spring.to(1, { response: 0.35, damping: 0.72 });
-    }
-  }
-  document.addEventListener("pointerup", releasePress);
-  document.addEventListener("pointercancel", releasePress);
-
-  /* ---------- Header: translucent material, nav pill that follows the page ---------- */
+  /* ---------- Header: material on scroll, current section in the nav ---------- */
 
   const header = document.getElementById("site-header");
-  const nav = document.getElementById("main-nav");
-  const pill = nav.querySelector(".nav-pill");
-  const navLinks = [...nav.querySelectorAll("a")];
-  const sectionIds = navLinks.map((a) => a.getAttribute("href").slice(1));
-  const sections = sectionIds.map((id) => document.getElementById(id));
-
-  const pillX = new Spring(0, { response: 0.4, damping: 0.9 }, apply);
-  const pillW = new Spring(0, { response: 0.4, damping: 0.9 }, apply);
-  let activeLink = null;
-  let pillShown = false;
-
-  function apply() {
-    pill.style.width = `${pillW.value}px`;
-    pill.style.transform = `translate3d(${pillX.value}px, 0, 0)`;
-  }
-
-  function movePill(immediate) {
-    if (!activeLink || activeLink.offsetWidth === 0) {
-      pill.style.opacity = "0";
-      pillShown = false;
-      return;
-    }
-    const x = activeLink.offsetLeft;
-    const w = activeLink.offsetWidth;
-    if (immediate || !pillShown) {
-      pillX.set(x);
-      pillW.set(w);
-    } else {
-      pillX.to(x);
-      pillW.to(w);
-    }
-    pill.style.opacity = "1";
-    pillShown = true;
-  }
-
-  function setActive(index) {
-    const link = navLinks[index];
-    if (link === activeLink) return;
-    navLinks.forEach((a) => a.removeAttribute("aria-current"));
-    link.setAttribute("aria-current", "true");
-    activeLink = link;
-    movePill(false);
-  }
+  const navLinks = [...document.querySelectorAll("#main-nav a")];
+  const sections = navLinks.map((a) => document.getElementById(a.getAttribute("href").slice(1)));
 
   const spy = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) setActive(sections.indexOf(entry.target));
+        if (!entry.isIntersecting) continue;
+        navLinks.forEach((a, i) => a.toggleAttribute("aria-current", sections[i] === entry.target));
       }
     },
     { rootMargin: "-45% 0px -50% 0px" },
   );
   sections.forEach((s) => s && spy.observe(s));
-  setActive(0);
-  window.addEventListener("resize", () => movePill(true));
-  document.fonts?.ready.then(() => movePill(true));
 
   function onScroll() {
     header.classList.toggle("is-scrolled", window.scrollY > 8);
   }
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
-
-  /* ---------- Scroll reveal ---------- */
-
-  const revealer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add("in");
-        revealer.unobserve(entry.target);
-      }
-    },
-    { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
-  );
-  document.querySelectorAll(".reveal").forEach((el) => revealer.observe(el));
 
   document.getElementById("year").textContent = new Date().getFullYear();
 
@@ -273,7 +143,6 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "gallery-item" + (PORTRAITS.has(n) ? " gallery-item-portrait" : "");
-    button.dataset.press = "";
     button.dataset.index = String(n - 1);
     button.setAttribute("aria-label", `Open photograph ${n}`);
     const img = document.createElement("img");
