@@ -484,6 +484,11 @@ h2 {
   color: #ff8f70;
 }
 
+.company-mark.maiven {
+  color: var(--accent);
+  text-decoration: none;
+}
+
 .company-mark.next-chapter {
   color: var(--accent);
   border-style: dashed;
