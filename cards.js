@@ -82,7 +82,7 @@
     });
     steps.forEach((s) => list.appendChild(s));
 
-    const labels = { 1: ["2006", "Fortis"], 2: ["2013", "Engagor"], 3: ["2017", "HubSpot"], 4: ["Next", "Who knows?"] };
+    const labels = { 1: ["2006", "Fortis"], 2: ["2013", "Engagor"], 3: ["2017", "HubSpot"], 4: ["2026", "Maiven"] };
     const stepper = document.createElement("div");
     stepper.className = "stepper";
     stepper.setAttribute("role", "group");

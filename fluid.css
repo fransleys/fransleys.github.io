@@ -380,6 +380,7 @@ nav a[aria-current] {
 .company-mark.qualtrics { color: #c6a8ff; }
 .company-mark.piesync { color: #ffcb6b; }
 .company-mark.hubspot { color: #ff8f70; }
+.company-mark.maiven { color: var(--accent); text-decoration: none; }
 .company-mark.next-chapter { color: var(--accent); border-style: dashed; }
 
 .company-arrow {
