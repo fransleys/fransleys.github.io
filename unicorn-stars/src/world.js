@@ -106,6 +106,17 @@ export async function buildWorld(scene, renderer) {
   W.steen = new T.InstancedMesh(kei, new T.MeshStandardMaterial({ color: '#8a5a5c', roughness: 0.85, flatShading: true }), 40); W.gras = new T.InstancedMesh(zode, new T.MeshStandardMaterial({ color: '#56cfa2', roughness: 0.6 }), 40);
   for (const m of [W.steen, W.gras]) { m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; scene.add(m); }
 
+  // lichtbrug voor de lichtmagie: een gouden lint dat voor de unicorn uit rolt
+  const LN = 72, lp = new Float32Array(LN * 6), lu = new Float32Array(LN * 6), li = []; for (let i = 0; i < LN - 1; i++) li.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(lp, 3)); lg.setAttribute('q', new T.BufferAttribute(lu, 3)); lg.setIndex(li);
+  const licht = W.licht = new T.Mesh(lg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { t: { value: 0 } }, vertexShader: 'attribute vec3 q; varying vec3 v; void main(){ v=q; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 v; uniform float t; vec3 regen(float h){ return clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.); }
+      void main(){ float u=abs(v.x), f=fract(v.y/2.2), balk=smoothstep(.0,.05,f)*smoothstep(.13,.08,f), rand=smoothstep(.78,.84,u), puls=pow(max(0.,sin(v.y*.55-t*16.)),8.);
+        vec3 c=mix(vec3(1.,.80,.30),vec3(1.,.96,.78),.35+.65*puls); c=mix(c,vec3(1.),balk*.85); c=mix(c,mix(regen(v.y*.045-t*.35),vec3(1.),.3),rand); c=mix(c,vec3(1.),smoothstep(.95,.99,u));
+        gl_FragColor=vec4(c,v.z*min(1.,.80+.15*puls+.2*balk+.2*rand)); }` })); licht.visible = false; licht.frustumCulled = false; licht.renderOrder = 3; scene.add(licht);
+  // van a tot b meter; plek(s) geeft [zijwaarts, hoogte, dekking]
+  W.zetLicht = (a, b, plek, t) => { licht.visible = b - a > 0.5; if (!licht.visible) return; licht.material.uniforms.t.value = t; for (let i = 0; i < LN; i++) { const s = a + (b - a) * i / (LN - 1), [d, h, al] = plek(s); at(s, F); for (let k = 0; k < 2; k++) { const o = i * 6 + k * 3, z = d + (k ? 1.75 : -1.75); lp[o] = F.p.x + F.r.x * z + F.u.x * h; lp[o + 1] = F.p.y + F.r.y * z + F.u.y * h; lp[o + 2] = F.p.z + F.r.z * z + F.u.z * h; lu[o] = k * 2 - 1; lu[o + 1] = s; lu[o + 2] = al; } } lg.attributes.position.needsUpdate = lg.attributes.q.needsUpdate = true; };
+
   // vonkjes
   const NP = 420, pp = new Float32Array(NP * 3), pc = new Float32Array(NP * 3), ps = new Float32Array(NP), pv = Array.from({ length: NP }, () => ({ v: new T.Vector3(), l: 0, m: 1, z: 1 })), pg = new T.BufferGeometry(); let pi = 0; const tc = new T.Color();
   pg.setAttribute('position', new T.BufferAttribute(pp, 3)); pg.setAttribute('color', new T.BufferAttribute(pc, 3)); pg.setAttribute('size', new T.BufferAttribute(ps, 1));

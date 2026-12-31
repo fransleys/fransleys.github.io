@@ -20,7 +20,9 @@ export function vorm(x, naam, cx, cy, r, kleur) {
 }
 // het teken dat er standaard op staat: haak vooraan, spiraal achteraan
 export function standaard(kind) {
-  const a = doek(), b = doek(); if (kind !== 'telekinese') return [a, b];
+  const a = doek(), b = doek();
+  if (kind === 'licht') { const x = b.getContext('2d'); x.translate(128, 128); x.fillStyle = '#ffc23a'; x.beginPath(); x.arc(0, 0, 38, 0, 7); x.fill(); for (let i = 0; i < 10; i++) { x.rotate(Math.PI / 5); x.beginPath(); x.moveTo(-12, -52); x.quadraticCurveTo(0, -112, 12, -52); x.closePath(); x.fill(); } return [a, b]; }
+  if (kind !== 'telekinese') return [a, b];
   const p = (c, f, n, w) => { const x = c.getContext('2d'); x.lineCap = x.lineJoin = 'round'; for (const [k, kl] of [[2.1, 'rgba(80,200,255,.22)'], [1, LICHT]]) { x.strokeStyle = kl; for (let i = 1; i <= n; i++) { const q = i / n, [x0, y0] = f(q - 1 / n), [x1, y1] = f(q); x.lineWidth = w(q) * k; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); } } };
   p(a, q => { const t = q * Math.PI * 3.15, r = 10 + q * 52, k = Math.max(0, q - 0.8) / 0.2; return [128 + Math.cos(t + 1.9) * r - k * 26, 150 + Math.sin(t + 1.9) * r - k * 62]; }, 90, q => 17 - Math.max(0, q - 0.7) * 38);
   p(b, q => { const t = q * Math.PI * 4.0, r = 8 + q * 78; return [126 + Math.cos(t + 2.6) * r, 124 + Math.sin(t + 2.6) * r]; }, 120, q => 18 - Math.max(0, q - 0.8) * 50);

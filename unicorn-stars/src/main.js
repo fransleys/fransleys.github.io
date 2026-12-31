@@ -58,7 +58,7 @@ async function teken() { const k = S.unicorn, t = S.teken?.[k]; if (!t) { me.u.s
 async function openAtelier() {
   const t = S.teken?.[S.unicorn], d = t ? await Promise.all([uitTekst(t.a), uitTekst(t.b)]) : standaard(S.unicorn); gloeit = t ? t.gloei : true;
   atelier ||= new TekenScherm($, { bijwerken: () => me.u.ververs(), geluid: () => A.play('crystal', 0.25, 1.5) }); atelier.opPlek = p => { tekenPlek = p; };
-  mode = 'teken'; me.u.setTeken(d, gloeit); me.u.setRider(null); atelier.open(d, kleur(skinHue(S.skin))); $('gloei').setAttribute('aria-pressed', gloeit); show('tekenen');
+  mode = 'teken'; me.u.setTeken(d, gloeit); me.u.setRider(null); atelier.open(d, S.unicorn === 'licht' ? '#efe3da' : kleur(skinHue(S.skin))); $('gloei').setAttribute('aria-pressed', gloeit); show('tekenen');
 }
 function sluitAtelier(bewaren) {
   if (bewaren && atelier.gewijzigd) { S.teken = { ...S.teken, [S.unicorn]: { a: atelier.doeken[0].toDataURL('image/png'), b: atelier.doeken[1].toDataURL('image/png'), gloei: gloeit } }; G.save(); A.play('level', 0.6); }
@@ -86,7 +86,7 @@ function kies() { $('naam').classList.toggle('eerste', !S.gekozen); $('kiestekst
 function drawMenu() {
   $('mnaam').textContent = duo(); $('baannu').textContent = S.banen[S.baan]?.naam || 'Regenboogbaan'; $('mlevel').textContent = S.level; $('punten').textContent = S.punten;
   const k = G.upgradeKost(S.level), max = S.level >= G.MAX_LEVEL, u = $('upgrade'); $('ukost').textContent = max ? 'Hoogste level' : `Upgrade voor ${k}`; u.disabled = max || S.punten < k; u.classList.toggle('klaar', !u.disabled);
-  $('uitleg').textContent = max ? 'Sterker kan niet.' : `Level ${S.level + 1}: sterkere ${S.unicorn === 'aarde' ? 'aardekracht' : 'telekinese'} en 2% sneller`;
+  $('uitleg').textContent = max ? 'Sterker kan niet.' : `Level ${S.level + 1}: sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller`;
   $('boxn').textContent = S.boxen ? (S.boxen === 1 ? 'Je box is klaar' : `${S.boxen} boxen klaar`) : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'}`; $('box').disabled = !S.boxen; $('box').classList.toggle('klaar', !!S.boxen);
   [...$('stippen').children].forEach((e, i) => e.classList.toggle('vol', S.boxen > 0 || i < S.inBox)); drawSkins($('skins')); drawRiders($('ruiters')); drawUnicorns($('unicorns')); $('geluid').setAttribute('aria-pressed', S.geluid); $('geluid').querySelector('.uit').style.display = S.geluid ? 'none' : '';
 }
@@ -157,19 +157,20 @@ function controls() {
   document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
 }
 function jump() { if (mode !== 'race' || paused || me.done || me.y > 0.02) return; me.vy = SPRONG; A.play('jump', 0.5); }
-export const reach = () => 30 + 4 * (S.level - 1), powerTime = () => 2.6 + 0.14 * (S.level - 1);
-function power() { if (mode !== 'race' || paused || me.done || me.energy < NEED || me.power > 0) return; me.energy = 0; me.power = powerTime(); A.play('power', 0.9, me.u.kind === 'aarde' ? 0.7 : 1); if (me.u.kind === 'aarde') { shake = 0.5; for (const f of foes) if (Math.abs(f.s - me.s) < 9 + S.level * 0.5) { f.wob = 0.9; f.rollV += (Math.sign(f.d - me.d) || 1) * 3.2; f.v *= 0.8; } } at(me.s, f1); burst(me.u.root.position, 30, me.u.kind === 'aarde' ? ['#7ddc56', '#c98a4b', '#ffd27a'] : ['#a26bff', '#6ff0ff']); hud(); }
+export const reach = () => 30 + 4 * (S.level - 1), powerTime = () => (S.unicorn === 'licht' ? 3.2 : 2.6) + 0.14 * (S.level - 1);
+function power() { if (mode !== 'race' || paused || me.done || me.energy < NEED || me.power > 0 || me.steiger > 0) return; me.energy = 0; if (me.u.kind === 'licht') { me.steiger = 0.7; me.vrij = Math.max(me.vrij, 1.1); me.u.steigerOp(); A.play('power', 0.8, 1.35); hud(); return; } me.power = powerTime(); A.play('power', 0.9, me.u.kind === 'aarde' ? 0.7 : 1); if (me.u.kind === 'aarde') { shake = 0.5; for (const f of foes) if (Math.abs(f.s - me.s) < 9 + S.level * 0.5) { f.wob = 0.9; f.rollV += (Math.sign(f.d - me.d) || 1) * 3.2; f.v *= 0.8; } } at(me.s, f1); burst(me.u.root.position, 30, me.u.kind === 'aarde' ? ['#7ddc56', '#c98a4b', '#ffd27a'] : ['#a26bff', '#6ff0ff']); hud(); }
+const KRACHT = { telekinese: 'Telekinese', aarde: 'Aardekracht', licht: 'Lichtmagie' }, ZON = ['#ffd84a', '#fff3b8', '#ffffff', '#ffab5e'];
 function burst(p, n, cols = BOW) { v1.copy(p); v1.y += 1; for (let i = 0; i < n; i++) W.spark(v1, cols[i % cols.length], 7, 0.5, 0.9, 5); }
 
 // ---------- race ----------
-function resetWorld() { for (const c of W.crystals) { c.on = true; c.dd = c.d; c.yy = c.y; c.x = 0; c.back = 0; } for (const f of W.fences) { f.hit = 0; f.lift = 0; } for (const r of W.rocks) { r.lift = 0; r.cool = 0; } if (me) { bridge.length = 0; me.power = 0; me.base = 0; brug(0); } worldAnim(0); }
+function resetWorld() { for (const c of W.crystals) { c.on = true; c.dd = c.d; c.yy = c.y; c.x = 0; c.back = 0; } for (const f of W.fences) { f.hit = 0; f.lift = 0; } for (const r of W.rocks) { r.lift = 0; r.cool = 0; } if (me) { bridge.length = 0; me.power = 0; me.base = 0; me.steiger = 0; me.u.steiger = 0; lb = null; W.licht.visible = false; brug(0); } worldAnim(0); }
 function startRace() {
-  resetWorld(); mode = 'count'; paused = false; cd = 3.6; count = 4; Object.assign(me, { s: START - 5, d: -1.1, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, crystals: 0, energy: 0, power: 0, ...RUST }); me.u.cheer = 0; losStuur(); bridge.length = 0; $('kracht').classList.toggle('aarde', me.u.kind === 'aarde'); $('krachttip').textContent = `${me.u.kind === 'aarde' ? 'Aardekracht' : 'Telekinese'} als de ring vol is`;
+  resetWorld(); mode = 'count'; paused = false; cd = 3.6; count = 4; Object.assign(me, { s: START - 5, d: -1.1, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, crystals: 0, energy: 0, power: 0, ...RUST }); me.u.cheer = 0; losStuur(); bridge.length = 0; for (const k in KRACHT) $('kracht').classList.toggle(k, me.u.kind === k); $('krachttip').textContent = `${KRACHT[me.u.kind]} als de ring vol is`;
   // Tegenstanders rijden rond met wat de speler nog niet heeft: zo ziet hij het al in actie.
   const hues = G.SKINS.filter(s => s.id !== S.skin).map(s => [s.hue, Math.random() + S.skins.includes(s.id)]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
   const rs = G.RUITERS.map(k => k.id).filter(k => k !== S.ruiter).sort(() => Math.random() - 0.5);
-  const mist = G.UNICORNS.find(k => !S.unicorns.includes(k.id))?.id, soort = (mist ? mist === 'aarde' : Math.random() < 0.5) ? ['aarde', 'telekinese', 'aarde'] : ['telekinese', 'aarde', 'telekinese'];
-  foes.forEach((f, i) => { Object.assign(f, RUST, { s: START - 5 - [2.6, 0, 2.6][i], d: f.lane, aim: f.lane, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, skill: 0.992 + S.druk + i * 0.014 + Math.random() * 0.06 }); f.u.setKind(soort[i]); f.u.u.hue.value = soort[i] === 'aarde' ? [0, -0.45, 0.5][(i + Math.floor(Math.random() * 3)) % 3] : hues[i]; f.u.setRider(rs[i % rs.length]); f.fel = rs[i % rs.length] === 'piraat' ? 0.5 : 0.2; f.u.root.visible = true; f.u.cheer = 0; });
+  const srt = G.UNICORNS.map(k => [k.id, Math.random() + S.unicorns.includes(k.id)]).sort((a, b) => a[1] - b[1]).map(a => a[0]), soort = [srt[0], srt[1], srt[Math.random() < 0.5 ? 0 : 2]];
+  foes.forEach((f, i) => { Object.assign(f, RUST, { s: START - 5 - [2.6, 0, 2.6][i], d: f.lane, aim: f.lane, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, skill: 0.978 + S.druk + i * 0.014 + Math.random() * 0.06 }); f.u.setKind(soort[i]); f.u.u.hue.value = soort[i] === 'aarde' ? [0, -0.45, 0.5][(i + Math.floor(Math.random() * 3)) % 3] : hues[i]; f.u.setRider(rs[i % rs.length]); f.fel = rs[i % rs.length] === 'piraat' ? 0.5 : 0.2; f.u.root.visible = true; f.u.cheer = 0; });
   camP.set(0, 0, 0); Object.assign(rig, RIG0); A.playMusic('race'); show('hud'); $('melding').textContent = ''; $('hud').classList.toggle('tips', S.gespeeld < 2); hud(true);
 }
 const base = () => 15 * (1 + 0.02 * (S.level - 1));
@@ -221,21 +222,32 @@ function contact(dt) {
 // Aardekracht: stenen rijzen op onder de unicorn en zakken achter hem weer weg
 const bridge = [], STAP = 1.7, HOOG = 1.85;
 function brug(dt) {
-  const aan = me.power > 0 && me.u.kind === 'aarde', nu = Math.floor(me.s / STAP); me.base += ((aan ? HOOG : 0) - me.base) * Math.min(1, dt * (aan ? 9 : 5)); if (!aan && me.base < 0.01) me.base = 0;
+  const aan = me.power > 0 && me.u.kind === 'aarde', nu = Math.floor(me.s / STAP); if (!lb) me.base += ((aan ? HOOG : 0) - me.base) * Math.min(1, dt * (aan ? 9 : 5)); if (!aan && me.base < 0.01) me.base = 0;
   if (aan) for (let k = nu - 1; k <= nu + 6; k++) if (!bridge.some(b => b.k === k)) bridge.push({ k, d: me.d, h: 0, r: Math.random() });
   let n = 0;
   for (let i = bridge.length - 1; i >= 0; i--) { const b = bridge[i], x = b.k - me.s / STAP; if (b.k > nu + 1) b.d += (me.d - b.d) * Math.min(1, dt * 14); const op = aan && x > -2.6 && x < 5.5; b.h += ((op ? 1 : -0.15) - b.h) * Math.min(1, dt * (op ? 13 : 5)); if (!op && b.h < -0.05 && x < 0) { bridge.splice(i, 1); continue; } if (!aan && b.h < 0) bridge.splice(i, 1); }
   for (const b of bridge) { if (n >= 40) break; at(b.k * STAP, f2); m4.makeBasis(f2.t, f2.u, f2.r); q4.setFromRotationMatrix(m4); v1.copy(f2.p).addScaledVector(f2.r, b.d).addScaledVector(f2.u, (b.h - 1) * HOOG - b.r * 0.06); m4.compose(v1, q4, v2.set(1, 1, 0.94 + b.r * 0.12)); W.steen.setMatrixAt(n, m4); W.gras.setMatrixAt(n, m4); n++; }
   W.steen.count = W.gras.count = n; W.steen.instanceMatrix.needsUpdate = W.gras.instanceMatrix.needsUpdate = true;
 }
+// Lichtmagie: de brug begint waar de voorpoten neerkomen en loopt af als de kracht op is.
+let lb = null; const LHOOG = 2.7, vloei = x => { x = T.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+function lichtbrug(dt) {
+  if (me.steiger > 0) { me.steiger -= dt; if (me.steiger <= 0) { me.steiger = 0; me.power = powerTime(); lb = { a: me.s - 0.5, b: Infinity, t: 0, spoor: [] }; shake = 0.45; A.play('bump', 0.7, 0.6); A.play('boost', 0.8, 1.2); A.play('crystal', 0.7, 0.8); burst(me.u.root.position, 46, ZON); } }
+  if (!lb) return; lb.t += dt; if (me.power <= 0 && lb.b === Infinity) lb.b = me.s + 11;
+  const hoogte = s => LHOOG * vloei((s - lb.a) / 6) * vloei((lb.b - s) / 10); me.base = hoogte(me.s); lb.spoor.push([me.s, me.d]); while (lb.spoor.length && lb.spoor[0][0] < me.s - 14) lb.spoor.shift();
+  if (me.s > lb.b + 9 || me.done) { lb = null; W.licht.visible = false; if (me.done) me.base = 0; return; }
+  const v = Math.max(6, me.v), van = Math.max(lb.a, me.s - 11), tot = Math.min(lb.b, me.s + Math.min(34, lb.t * 70)); let i = 0;
+  W.zetLicht(van, Math.max(van, tot), s => { let d; if (s > me.s) d = me.d + me.vd / v * 5 * (1 - Math.exp(-(s - me.s) / 5)); else { while (i < lb.spoor.length - 1 && lb.spoor[i][0] < s) i++; d = lb.spoor[i][1]; } return [T.MathUtils.clamp(d, -4.1, 4.1), hoogte(s) + 0.02, vloei((s - van) / 5) * vloei((tot - s) / 7)]; }, time);
+  if (Math.random() < dt * 40) { at(me.s + Math.random() * 20, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d + (Math.random() - 0.5) * 4).addScaledVector(f2.u, me.base + Math.random() * 0.6); W.spark(v1, ZON[Math.floor(Math.random() * 4)], 1.4, 0.42, 0.8, 2); }
+}
 function player(dt) {
   const kx = (input.keys.arrowright || input.keys.d ? 1 : 0) - (input.keys.arrowleft || input.keys.a || input.keys.q ? 1 : 0), x = me.done ? 0 : T.MathUtils.clamp(kx || input.x, -1, 1), was = me.s;
   me.steer = (me.steer || 0) + (x - (me.steer || 0)) * Math.min(1, dt * 11); me.vd = me.stun > 0 ? 0 : me.steer * 8.6 * (me.wob > 0 ? 0.65 : 1); me.d += me.vd * dt; me.yaw = -me.steer * 0.42;
-  if (me.power > 0) me.power -= dt; brug(dt); advance(me, dt, me.done ? 3.2 : base() + (me.power > 0 ? 2.5 : 0)); collide(me, f => rel(f.s, { s: was }) );
+  if (me.power > 0) me.power -= dt; lichtbrug(dt); brug(dt); advance(me, dt, me.done ? 3.2 : me.steiger > 0 ? base() * 0.45 : base() + (me.power > 0 ? me.u.kind === 'licht' ? 4 : 2.5 : 0)); collide(me, f => rel(f.s, { s: was }) );
   for (const c of W.crystals) {
     if (!c.on) { if (rel(c.s, me) < -20 && (c.back -= dt) < 0) { c.on = true; c.dd = c.d; c.yy = c.y; c.x = 0; } continue; }
     const r = rel(c.s + c.x, me);
-    if (me.power > 0 && me.u.kind !== 'aarde' && r > -3 && r < 9 + S.level * 0.8) { const k = Math.min(1, dt * 5); c.x -= r * k; c.dd += (me.d - c.dd) * k; c.yy += (me.y + 1 - c.yy) * k; }
+    if (me.power > 0 && me.u.kind === 'telekinese' && r > -3 && r < 9 + S.level * 0.8) { const k = Math.min(1, dt * 5); c.x -= r * k; c.dd += (me.d - c.dd) * k; c.yy += (me.y + 1 - c.yy) * k; }
     if (Math.abs(r) < 1.5 && Math.abs(c.dd - me.d) < 1.35 && Math.abs(c.yy - me.y - me.base - 1) < 1.5 + me.base && !me.done) { c.on = false; c.back = 1; me.crystals++; me.energy = Math.min(NEED, me.energy + (me.power > 0 ? 0 : 1)); A.play('crystal', 0.35, 0.95 + (me.crystals % 6) * 0.06); me.u.root.getWorldPosition(v2); v2.y += 1; for (let i = 0; i < 5; i++) W.spark(v2, i % 2 ? '#c99bff' : '#8ff4ff', 4, 0.36, 0.5, 3); }
   }
   if (!me.done && me.s >= eind()) finish();
@@ -255,7 +267,7 @@ function finish() {
   setTimeout(() => { if (mode !== 'finish') return; $('uitslag').textContent = ['Eerste!', 'Tweede!', 'Derde!', 'Vierde'][plaats - 1]; $('uitslagnaam').textContent = plaats === 1 ? `${S.ruiterNaam || 'Jij'} en ${S.naam} winnen de race` : `${S.ruiterNaam || 'Jij'} en ${S.naam} zijn over de finish`; $('winst').textContent = p; $('winstk').textContent = me.crystals; $('boxtekst').textContent = S.boxen ? 'Er ligt een box klaar in het menu' : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'} tot je box`; A.playMusic('menu'); show('einde'); }, 2600);
 }
 function worldAnim(dt) {
-  time += dt; roadTime.value = time; const pw = me && me.power > 0 && me.u.kind !== 'aarde';
+  time += dt; roadTime.value = time; const pw = me && me.power > 0 && me.u.kind === 'telekinese';
   for (const f of W.fences) { const x = me ? rel(f.s, me) : 99, up = pw && x > -4 && x < reach(); f.lift += ((up ? 1 : 0) - f.lift) * Math.min(1, dt * 6); if (f.hit > 0) f.hit -= dt; f.b.forEach((p, i) => { p.position.y = (f.hit > 0 ? 0.16 : [0.42, 0.86][i]) + f.lift * (7 + i); p.position.x = f.hit > 0 ? 0.6 + i * 0.7 : 0; p.rotation.x = f.lift * Math.sin(time * 3 + i) * 0.12; }); }
   for (const k of W.rocks) { const x = me ? rel(k.s, me) : 99, up = pw && x > -4 && x < reach(), was = k.lift; k.lift += ((up ? 1 : 0) - k.lift) * Math.min(1, dt * 6); if (k.lift > 0.003 || was > 0.003) { place(k.m, k.s, k.d, k.y0 + k.lift * (6 + Math.sin(time * 2.4 + k.t) * 0.5), k.yaw + k.lift * time * 0.6); } k.m.material = up ? k.glow : k.norm; }
   W.crystals.forEach((c, i) => { if (!c.on) { m4.makeScale(0, 0, 0); } else { at(c.s + c.x, f2); v1.copy(f2.p).addScaledVector(f2.r, c.dd).addScaledVector(f2.u, c.yy + Math.sin(time * 3 + i) * 0.1); m4.compose(v1, q4.setFromAxisAngle(YY, time * 2 + i * 0.5), v2.set(1, 1, 1)); } W.cm.setMatrixAt(i, m4); }); W.cm.instanceMatrix.needsUpdate = true;
@@ -274,13 +286,13 @@ function camera(dt) {
   }
   if (mode === 'menu') { at(me.s, f1); const a = Math.sin(time * 0.22) * 0.5 + 0.62, wide = innerWidth > innerHeight; v1.copy(f1.p).addScaledVector(f1.t, Math.cos(a) * 5.7).addScaledVector(f1.r, Math.sin(a) * 5.7).addScaledVector(f1.u, 1.9); v2.copy(f1.p).addScaledVector(f1.u, wide ? (innerHeight < 480 ? 0.6 : 1.12) : 0.3); if (wide) { m4.lookAt(v1, v2, f1.u); const rt = new T.Vector3().setFromMatrixColumn(m4, 0); v2.addScaledVector(rt, -1.25); } cam.position.copy(v1); cam.up.copy(f1.u); cam.lookAt(v2); setFov(46, 1); return; }
   if (mode === 'finish') { at(me.s + 6, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.4 + 2.2).addScaledVector(f2.u, 2.3); at(me.s, f1); v2.copy(f1.p).addScaledVector(f1.r, me.d).addScaledVector(f1.u, 1.2); }
-  else { veer(dt); at(me.s - rig.back, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.72).addScaledVector(f2.u, 4.2 + (rig.back - 7.3) * 0.22 + (me.y + me.base) * 0.4); const zn = inZone(me.s, 4, -4); rig.kijk += ((zn ? (zn.k === 'looping' ? 2.6 : 5) : 7) - rig.kijk) * Math.min(1, dt * 3.2); at(me.s + rig.kijk, f1); v2.copy(f1.p).addScaledVector(f1.r, me.d * 0.55).addScaledVector(f1.u, 0.9 + (me.y + me.base) * 0.35); }
+  else { veer(dt); at(me.s - rig.back, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.72).addScaledVector(f2.u, 4.2 + (rig.back - 7.3) * 0.22 + (me.y + me.base) * 0.4); rig.zij += ((me.steiger > 0 ? 1 : 0) - rig.zij) * Math.min(1, dt * (me.steiger > 0 ? 9 : 4)); if (rig.zij > 0.01) { v1.addScaledVector(f2.r, (me.d > 0 ? -4.6 : 4.6) * rig.zij * zacht).addScaledVector(f2.t, 2.2 * rig.zij).addScaledVector(f2.u, -1.5 * rig.zij); } const zn = inZone(me.s, 4, -4); rig.kijk += ((zn ? (zn.k === 'looping' ? 2.6 : 5) : 7) - rig.kijk) * Math.min(1, dt * 3.2); at(me.s + rig.kijk * (1 - rig.zij * 0.55), f1); v2.copy(f1.p).addScaledVector(f1.r, me.d * 0.55).addScaledVector(f1.u, 0.9 + (me.y + me.base) * 0.35); }
   if (camP.lengthSq() === 0) { camP.copy(v1); camL.copy(v2); } const k = 1 - Math.exp(-dt * (mode === 'finish' ? 3 : 13)); camP.lerp(v1, k); camL.lerp(v2, k); shake = Math.max(0, shake - dt); cam.position.copy(camP); if (shake > 0) cam.position.y += Math.sin(shake * 60) * shake * 0.25;
   const race = mode !== 'finish'; if (race) cam.position.addScaledVector(f1.u, rig.h + rig.bob); at(me.s - (race ? rig.back * 0.5 : 0), f2); cam.up.copy(f2.u).lerp(YY, 0.4 * T.MathUtils.clamp(f2.u.y * 4 - 3, 0, 1)).normalize(); cam.lookAt(camL); if (race) setFov(rig.fov, 1); else setFov(58, Math.min(1, dt * 5));
   strepen(race ? T.MathUtils.clamp((me.v - 17.5) / 4.5, 0, 1) : 0, dt);
 }
 // De camera hangt aan een veer. Versnellen: de unicorn schiet weg en het beeld gaat open. Remmen: de camera haalt in. Landen: het beeld veert door.
-const RIG0 = { v: 0, a: 0, back: 5.6, bv: 0, fov: 50, fv: 0, h: 0, hv: 0, bob: 0, kijk: 7 }, rig = { ...RIG0 };
+const RIG0 = { v: 0, a: 0, back: 5.6, bv: 0, fov: 50, fv: 0, h: 0, hv: 0, bob: 0, kijk: 7, zij: 0 }, rig = { ...RIG0 };
 const zacht = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1;
 function veer(dt) {
   if (dt <= 0) return; const c = T.MathUtils.clamp, telt = mode === 'race', dv = me.v - 15;
@@ -309,8 +321,8 @@ function step(dt) {
   if (mode === 'count') { cd -= dt; const n = Math.ceil(cd - 0.6); if (n !== count) { count = n; const m = $('melding'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.textContent = n > 0 ? n : 'Galop!'; A.beep(n > 0 ? 520 : 1040, n > 0 ? 0.2 : 0.5); if (n <= 0) { mode = 'race'; raceT = 0; count = 0; me.v = 6; me.boost = 5; foes.forEach(f => { f.v = 5.5; f.boost = 5; }); setTimeout(() => { if ($('melding').textContent === 'Galop!') $('melding').textContent = ''; }, 900); } } }
   if (mode === 'race' || mode === 'finish') { raceT += dt; player(dt); foes.forEach(f => foe(f, dt)); contact(dt); if (mode === 'race') A.hooves(me.y > 0.1 ? 0 : 0.32, T.MathUtils.clamp(0.55 + me.v / 25, 0.6, 1.6)); }
   worldAnim(dt); pose(me, dt); if (mode !== 'menu' && mode !== 'teken') foes.forEach(f => { pose(f, dt); if (mode === 'finish') f.u.root.visible = f.u.root.position.distanceTo(cam.position) > 4.2; });
-  me.u.u.glow.value += ((me.power > 0 ? 2.6 : me.energy >= NEED ? 1 + Math.sin(time * 6) * 0.5 : mode === 'teken' ? 0.45 : 0.3) - me.u.u.glow.value) * Math.min(1, dt * 6);
-  me.aura.visible = me.power > 0 && me.u.kind !== 'aarde'; if (me.aura.visible) { me.aura.position.copy(me.u.root.position); at(me.s, f1); me.aura.position.addScaledVector(f1.u, 1.1); me.aura.scale.setScalar(2.1 + Math.sin(time * 8) * 0.08); me.aura.material.uniforms.a.value = Math.min(1, me.power * 2) * 0.9; }
+  me.u.u.glow.value += ((me.power > 0 || me.steiger > 0 ? 2.6 : me.energy >= NEED ? 1 + Math.sin(time * 6) * 0.5 : mode === 'teken' ? 0.45 : 0.3) - me.u.u.glow.value) * Math.min(1, dt * 6);
+  me.aura.visible = me.power > 0 && me.u.kind === 'telekinese'; if (me.aura.visible) { me.aura.position.copy(me.u.root.position); at(me.s, f1); me.aura.position.addScaledVector(f1.u, 1.1); me.aura.scale.setScalar(2.1 + Math.sin(time * 8) * 0.08); me.aura.material.uniforms.a.value = Math.min(1, me.power * 2) * 0.9; }
   W.particles(dt); camera(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(me.u.root.position); W.sun.position.copy(me.u.root.position).add(v1.set(18, 34, 14)); if (mode === 'race') hud();
 }
 window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };

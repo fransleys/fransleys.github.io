@@ -9,7 +9,7 @@ export const SKINS = [
   { id: 'nacht', naam: 'Nacht', hue: -0.5 },
 ];
 export const RUITERS = [{ id: 'ridder', naam: 'Ridder' }, { id: 'ninja', naam: 'Ninja' }, { id: 'astronaut', naam: 'Astronaut' }, { id: 'piraat', naam: 'Piraat' }];
-export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70, 214] }, { id: 'aarde', naam: 'Aarde', basis: [168, 88, 42] }];
+export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70, 214] }, { id: 'aarde', naam: 'Aarde', basis: [168, 88, 42] }, { id: 'licht', naam: 'Licht', basis: [250, 176, 88] }];
 // Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
 export const STARTERS = ['ridder', 'ninja', 'astronaut'];
 const KEY = 'unicorn-stars-v1';
@@ -21,7 +21,7 @@ function bijwerken() {
   Object.assign(state, { v: 2, gekozen: false, unicorns: [], ruiters: [], skins: ['violet'], skin: 'violet', geopend: 0, droog: false });
   if (!STARTERS.includes(state.ruiter)) state.ruiter = '';
 }
-export const openUnicorn = id => !state.gekozen || state.unicorns.includes(id);
+export const openUnicorn = id => state.gekozen ? state.unicorns.includes(id) : id !== 'licht';
 export const openRuiter = id => state.gekozen ? state.ruiters.includes(id) : STARTERS.includes(id);
 export function kiesStart() {
   if (state.gekozen) return;
@@ -74,7 +74,7 @@ export function raceKlaar(plaats, kristallen) {
   if (state.inBox >= 5) { state.inBox -= 5; state.boxen++; }
   save(); return p;
 }
-// Box 1: altijd een ruiter. De tweede unicorn: zeldzaam, maar ten laatste in box 5.
+// Box 1: altijd een ruiter. Een nieuwe unicorn is zeldzaam, maar de tweede zit ten laatste in box 3 en de derde in box 8. Licht komt eerst.
 // Verder in 3 van de 4 boxen een ruiter of kleur, en nooit twee keer na elkaar alleen punten.
 export function openBox() {
   if (!state.boxen) return null;
@@ -83,7 +83,7 @@ export function openBox() {
   const u = UNICORNS.filter(k => !state.unicorns.includes(k.id)), r = RUITERS.filter(k => !state.ruiters.includes(k.id)), s = SKINS.filter(k => !state.skins.includes(k.id));
   let prijs = null;
   if (n === 1 && r.length) prijs = { soort: 'ruiter', ...uit(r) };
-  else if (u.length && (n >= 5 || Math.random() < 0.08)) prijs = { soort: 'unicorn', ...uit(u) };
+  else if (u.length && (n >= 5 * state.unicorns.length - 2 || Math.random() < 0.08)) prijs = { soort: 'unicorn', ...(u.find(k => k.id === 'licht') || uit(u)) };
   else if ((r.length || s.length) && (state.droog || Math.random() < 0.75)) prijs = r.length && (!s.length || Math.random() < 0.4) ? { soort: 'ruiter', ...uit(r) } : { soort: 'kleur', ...uit(s) };
   if (prijs) ({ ruiter: state.ruiters, unicorn: state.unicorns, kleur: state.skins })[prijs.soort].push(prijs.id);
   state.droog = !prijs; state.punten += punten; save(); return { punten, prijs };
