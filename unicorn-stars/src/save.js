@@ -1,0 +1,90 @@
+// Voortgang: bewaard op het toestel, en als de pagina online staat ook bij de pagina zelf.
+export const MAX_LEVEL = 14;
+export const SKINS = [
+  { id: 'violet', naam: 'Violet', hue: 0 },
+  { id: 'zee', naam: 'Zee', hue: -1.25 },
+  { id: 'kers', naam: 'Kers', hue: 1.35 },
+  { id: 'bos', naam: 'Bos', hue: -2.2 },
+  { id: 'zon', naam: 'Zon', hue: 2.35 },
+  { id: 'nacht', naam: 'Nacht', hue: -0.5 },
+];
+export const RUITERS = [{ id: 'ridder', naam: 'Ridder' }, { id: 'ninja', naam: 'Ninja' }, { id: 'astronaut', naam: 'Astronaut' }, { id: 'piraat', naam: 'Piraat' }];
+export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70, 214] }, { id: 'aarde', naam: 'Aarde', basis: [168, 88, 42] }];
+// Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
+export const STARTERS = ['ridder', 'ninja', 'astronaut'];
+const KEY = 'unicorn-stars-v1';
+const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, level: 1, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true });
+export const state = start();
+// Voortgang van voor de sloten: namen, punten, level en tekeningen blijven, unicorn en ruiter kies je opnieuw.
+function bijwerken() {
+  if (state.v >= 2) return;
+  Object.assign(state, { v: 2, gekozen: false, unicorns: [], ruiters: [], skins: ['violet'], skin: 'violet', geopend: 0, droog: false });
+  if (!STARTERS.includes(state.ruiter)) state.ruiter = '';
+}
+export const openUnicorn = id => !state.gekozen || state.unicorns.includes(id);
+export const openRuiter = id => state.gekozen ? state.ruiters.includes(id) : STARTERS.includes(id);
+export function kiesStart() {
+  if (state.gekozen) return;
+  state.ruiter ||= STARTERS[0]; state.gekozen = true; state.unicorns = [state.unicorn]; state.ruiters = [state.ruiter];
+}
+try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* geen opslag */ }
+bijwerken();
+let doc = null, busy = false, again = false;
+export function save() {
+  state.rev++;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* geen opslag */ }
+  push();
+}
+async function push() {
+  if (!doc) return;
+  if (busy) { again = true; return; }
+  busy = true;
+  try { await doc.set(JSON.parse(JSON.stringify(state))); } catch { /* blijft op het toestel staan */ }
+  busy = false;
+  if (again) { again = false; push(); }
+}
+export async function sync(onChange) {
+  try {
+    const db = await window.claude?.use?.('db');
+    if (!db) return;
+    const d = db.doc('save/speler'), snap = await d.get();
+    if (snap.exists && (snap.data().rev || 0) > state.rev) {
+      Object.assign(state, start(), JSON.parse(JSON.stringify(snap.data()))); bijwerken();
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* */ }
+      onChange();
+    }
+    if (snap.metadata?.fromCache) return;
+    doc = d;
+    if (!snap.exists ? state.rev > 0 : state.rev > (snap.data().rev || 0)) push();
+  } catch { /* alleen op het toestel */ }
+}
+export const upgradeKost = l => 20 + 15 * (l - 1);
+export function upgrade() {
+  const k = upgradeKost(state.level);
+  if (state.level >= MAX_LEVEL || state.punten < k) return false;
+  state.punten -= k; state.level++; save(); return true;
+}
+// Na elke race: punten erbij. Na 5 spelletjes ligt er een box klaar.
+export function raceKlaar(plaats, kristallen) {
+  const p = [30, 22, 16, 12][plaats - 1] + Math.floor(kristallen / 12);
+  state.punten += p; state.gespeeld++; state.inBox++;
+  if (plaats === 1) state.zeges++;
+  // De tegenstanders passen zich aan: iets sneller na winst, iets trager na een 3e of 4e plaats.
+  state.druk = Math.max(-0.1, Math.min(0.06, state.druk + [0.01, 0, -0.015, -0.025][plaats - 1]));
+  if (state.inBox >= 5) { state.inBox -= 5; state.boxen++; }
+  save(); return p;
+}
+// Box 1: altijd een ruiter. De tweede unicorn: zeldzaam, maar ten laatste in box 5.
+// Verder in 3 van de 4 boxen een ruiter of kleur, en nooit twee keer na elkaar alleen punten.
+export function openBox() {
+  if (!state.boxen) return null;
+  state.boxen--; state.geopend++;
+  const uit = l => l[Math.floor(Math.random() * l.length)], n = state.geopend, punten = 60 + Math.floor(Math.random() * 61);
+  const u = UNICORNS.filter(k => !state.unicorns.includes(k.id)), r = RUITERS.filter(k => !state.ruiters.includes(k.id)), s = SKINS.filter(k => !state.skins.includes(k.id));
+  let prijs = null;
+  if (n === 1 && r.length) prijs = { soort: 'ruiter', ...uit(r) };
+  else if (u.length && (n >= 5 || Math.random() < 0.08)) prijs = { soort: 'unicorn', ...uit(u) };
+  else if ((r.length || s.length) && (state.droog || Math.random() < 0.75)) prijs = r.length && (!s.length || Math.random() < 0.4) ? { soort: 'ruiter', ...uit(r) } : { soort: 'kleur', ...uit(s) };
+  if (prijs) ({ ruiter: state.ruiters, unicorn: state.unicorns, kleur: state.skins })[prijs.soort].push(prijs.id);
+  state.droog = !prijs; state.punten += punten; save(); return { punten, prijs };
+}

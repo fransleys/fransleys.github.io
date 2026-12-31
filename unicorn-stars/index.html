@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Unicorn Stars</title>
+<meta name="claude:search" content="Een 3D-racespel met een unicorn op een regenboogbaan tussen zwevende eilanden. Je tekent een eigen teken op je unicorn, kiest een ridder, ninja of astronaut als ruiter en wint de andere ruiters, kleuren en unicorn uit de box, stuurt met je duim, springt over hindernissen en tilt rotsen op met telekinese. Je verdient brawlpunten, upgradet je unicorn tot level 14 en opent na elke 5 spelletjes een box. Kartrace, kinderspel, iPad.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Unicorn Stars">
+<meta name="theme-color" content="#4a8ff0">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icoon.png">
+<link rel="apple-touch-icon" href="icoon.png">
+<style>
+@font-face{font-family:"Baloo 2";font-weight:600;src:url(vendor/baloo2-600.woff2) format("woff2")}@font-face{font-family:"Baloo 2";font-weight:700;src:url(vendor/baloo2-700.woff2) format("woff2")}@font-face{font-family:"Baloo 2";font-weight:800;src:url(vendor/baloo2-800.woff2) format("woff2")}
+:root{--paars:#3a1a78;--diep:#26105a;--geel:#ffc93c;--oranje:#e8960c;--teal:#17c7ba;--tealdiep:#0b8f88;--wit:#fff;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#8fc8ff;color:var(--wit);color-scheme:light;font:700 17px/1.25 "Baloo 2",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.knop{min-height:56px;padding:8px 26px;border-radius:18px;background:var(--geel);color:#4a2500;font-size:22px;font-weight:800;box-shadow:0 6px 0 var(--oranje)}
+.knop:active{transform:translateY(4px);box-shadow:0 2px 0 var(--oranje)}
+.knop.zacht{background:#fff;color:var(--paars);box-shadow:0 6px 0 #c9b8f0}
+.scherm{position:fixed;inset:0;display:none;padding:calc(18px + var(--t)) calc(22px + var(--r)) calc(20px + var(--b)) calc(22px + var(--l))}
+.scherm.aan{display:flex}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#laadbalk{width:220px;height:12px;border-radius:9px;margin:16px auto 0;background:linear-gradient(90deg,var(--geel) calc(var(--p,0)*100%),rgba(255,255,255,.6) 0)}#load [hidden]{display:none}#laadknop{margin:18px auto 0;display:block}#laadreden{display:block;margin:14px auto 0;max-width:min(560px,86vw);font-size:15px;line-height:1.35;color:var(--diep);overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Het racespel"></canvas>
+
+<style>
+#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:8px;background:linear-gradient(#4a8ff0,#a9dcff 60%,#ffe0ea);transition:opacity .5s}
+#load.weg{opacity:0;pointer-events:none}
+h1{margin:0;font-size:clamp(44px,8vw,84px);line-height:.92;font-weight:800;color:#fff;text-shadow:0 4px 0 var(--paars),0 8px 0 rgba(38,16,90,.35)}
+#load p{margin:0;font-size:20px;color:var(--diep)}
+#load svg{width:96px;animation:wip 1s ease-in-out infinite alternate}@keyframes wip{to{transform:translateY(-12px) rotate(6deg)}}
+</style>
+<div id="load"><svg viewBox="0 0 64 80" aria-hidden="true"><path d="M32 2 56 26 32 78 8 26Z" fill="#a874ff"/><path d="M32 2 56 26H8Z" fill="#d3b5ff"/><path d="M32 2 42 26 32 78 22 26Z" fill="#fff" opacity=".45"/></svg><h1>Unicorn Stars</h1><p id="laadtekst">De regenboog wordt uitgerold</p><div id="laadbalk"></div><button class="knop" id="laadknop" type="button" hidden>Opnieuw proberen</button><small id="laadreden" hidden></small></div>
+<script>
+// Toont waarom het laden mislukt, ook als het spel zelf niet eens kan starten.
+window.laadFout = function (tekst, reden) {
+  var $ = function (i) { return document.getElementById(i); }, v = (navigator.userAgent.match(/Version\/([\d.]+)/) || [])[1];
+  $('laadtekst').textContent = tekst; $('laadbalk').hidden = true; $('laadknop').hidden = false; $('laadreden').hidden = false;
+  $('laadreden').textContent = 'Reden: ' + reden + (v ? ' (Safari ' + v + ')' : '');
+};
+document.getElementById('laadknop').onclick = function () { location.reload(); };
+addEventListener('error', function (e) { if (!window.__us && (e.message || (e.target && e.target.tagName === 'SCRIPT'))) window.laadFout('Het spel kan niet starten.', e.message || 'de spelcode kwam niet binnen'); }, true);
+if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) window.laadFout('Deze iPad heeft een update nodig.', 'iPadOS 16.4 of nieuwer is vereist');
+</script>
+
+<style>
+#menu{flex-direction:column;justify-content:space-between;pointer-events:none}#menu>*{pointer-events:auto}
+.boven{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.munt{display:flex;align-items:center;gap:8px;background:var(--diep);border-radius:99px;padding:6px 18px 6px 8px;font-size:24px;font-weight:800}.munt svg{width:34px;height:34px}
+.rond{width:52px;height:52px;border-radius:50%;background:var(--diep);display:grid;place-items:center;padding:0}.rond svg{width:28px;height:28px}
+.links{width:min(520px,58vw)}
+.naamrij{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:34px;font-weight:800;color:var(--diep);line-height:1}
+.naamrij .rond{width:44px;height:44px;flex:none}.naamrij .rond svg{width:22px}
+.kleuren{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.skin{width:48px;height:48px;border-radius:50%;background:var(--k);border:4px solid #fff;padding:0;box-shadow:0 3px 0 rgba(38,16,90,.3)}.skin.nu{outline:5px solid var(--geel)}
+.skin.dicht{position:relative;border-color:#b9a8e6;box-shadow:none;background:linear-gradient(rgba(38,16,90,.45),rgba(38,16,90,.45)),var(--k)}.skin.dicht::after{content:"";position:absolute;inset:7px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.500 11V7.500a4.500 4.500 0 0 1 9 0V11' fill='none' stroke='%23fff' stroke-width='2.600'/%3E%3Crect x='4.500' y='10.500' width='15' height='11' rx='3' fill='%23ffc93c'/%3E%3Ccircle cx='12' cy='16' r='1.800' fill='%234a2500'/%3E%3C/svg%3E") center/contain no-repeat}
+.ruiters{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+.ruiter{padding:0;background:none;display:grid;justify-items:center;gap:3px;font-size:16px;font-weight:800;color:var(--diep)}.ruiter img{width:76px;height:76px;border-radius:22px;border:4px solid #fff;display:block;background:#ccc;box-shadow:0 4px 0 rgba(38,16,90,.3)}.ruiter.nu img{outline:5px solid var(--geel)}#kracht .ka,#kracht.aarde .kt{display:none}#kracht.aarde .ka{display:inline}#kracht.aarde.klaar span,#kracht.aarde.bezig span{background:#3fa552}#buitk{display:block;width:92px;height:92px;border-radius:26px;border:4px solid #fff;margin:8px auto 0}
+.ruiter{position:relative}.ruiter.dicht img{filter:brightness(.68) saturate(.6);border-color:#b9a8e6;box-shadow:none}.ruiter.dicht::after{content:"";position:absolute;left:0;right:0;top:0;height:76px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.500 11V7.500a4.500 4.500 0 0 1 9 0V11' fill='none' stroke='%23fff' stroke-width='2.600'/%3E%3Crect x='4.500' y='10.500' width='15' height='11' rx='3' fill='%23ffc93c'/%3E%3Ccircle cx='12' cy='16' r='1.800' fill='%234a2500'/%3E%3C/svg%3E") center/34px no-repeat}.kaart .ruiter.dicht::after{height:84px}.nee{animation:nee .4s}#boxvak.nee{animation:wenk .7s}@keyframes nee{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}@keyframes wenk{30%{box-shadow:0 0 0 7px var(--geel);transform:scale(1.050)}}#naam.eerste .kl0{display:none}#open.super .kaart{box-shadow:0 0 0 7px var(--geel),0 0 70px 20px rgba(255,201,60,.6)}#open.super #buitk{width:132px;height:132px}.kaart .duo{display:grid;gap:10px}
+.kaart .ruiter{color:#fff}.kaart .ruiter img{width:84px;height:84px}
+.onder{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;gap:14px;align-items:stretch}
+.vak{background:var(--paars);border-radius:24px;padding:14px 18px;display:flex;flex-direction:column;gap:8px;justify-content:space-between}
+.vak b{font-size:24px;font-weight:800;line-height:1.05}.vak p{margin:0;font-size:16px;font-weight:600;color:#dccfff}
+.vak button{min-height:48px;border-radius:14px;padding:4px 14px;font-weight:800;font-size:18px;background:#5c3aa8;color:#cbbcf0}.vak button.klaar{background:var(--geel);color:#4a2500;box-shadow:0 4px 0 var(--oranje)}.vak button:disabled{cursor:default}
+#stippen{display:flex;gap:7px}#stippen i{height:14px;flex:1;border-radius:7px;background:#5c3aa8}#stippen i.vol{background:var(--teal)}
+#speel{font-size:38px;padding:10px 44px;border-radius:26px;min-width:200px}
+@media(max-width:700px),(max-height:480px){.onder{gap:10px}.vak{padding:10px 12px;border-radius:18px}.vak b{font-size:19px}.vak p{font-size:14px}.naamrij{font-size:26px;margin-top:8px}.skin{width:44px;height:44px}#speel{font-size:28px;padding:8px 26px;min-width:0}h1{font-size:clamp(36px,7vw,60px)}}
+@media(max-width:600px) and (orientation:portrait){.onder{grid-template-columns:1fr 1fr}#speel{grid-column:1/-1}.links{width:auto}}
+</style>
+<section class="scherm" id="menu">
+  <div class="boven">
+    <div class="links"><h1>Unicorn Stars</h1>
+      <div class="naamrij"><span id="mnaam"></span><button class="rond" id="hernoem" type="button" aria-label="Naam veranderen"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 16.5V20h3.5L18 9.500 14.500 6zM20 7.500 16.500 4l-1.300 1.300 3.500 3.500z"/></svg></button></div>
+      <div class="duo"><div class="ruiters" id="unicorns"></div><div class="ruiters" id="ruiters"></div></div><div class="kl"><div class="kleuren" id="skins"></div><button class="knop zacht klein" id="atelier" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#7a4be0" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l5 5L9 20l-6 1 1-6zM12 7l5 5"/></svg>Teken op je unicorn</button></div></div>
+    <div style="display:flex;gap:10px;align-items:center"><div class="munt" title="Brawlpunten"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#ffc93c"/><circle cx="20" cy="20" r="14.500" fill="#ffe08a"/><path d="M20 8l3.400 8 8.600.700-6.600 5.600 2.100 8.400L20 26.200l-7.500 4.500 2.100-8.400L8 16.700l8.600-.700z" fill="#e8960c"/></svg><span id="punten">0</span></div>
+      <button class="rond" id="geluid" type="button" aria-label="Geluid"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 8.500a5 5 0 0 1 0 7M17.500 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path class="uit" d="M3 3l18 18" stroke="#ff6b81" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+  </div>
+  <div class="onder">
+    <div class="vak"><b>Level <span id="mlevel">1</span></b><p id="uitleg"></p><button id="upgrade" type="button"><span id="ukost"></span></button></div>
+    <div class="vak" id="boxvak"><b>Box</b><div id="stippen"><i></i><i></i><i></i><i></i><i></i></div><button id="box" type="button"><span id="boxn"></span></button></div>
+    <button class="knop" id="speel" type="button">Race</button>
+  </div>
+</section>
+
+<style>
+.midden{align-items:center;justify-content:center}
+.kaart{background:var(--paars);border-radius:32px;padding:26px 32px;width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;text-align:center;align-items:center}
+.kaart h2{margin:0;font-size:38px;line-height:1;font-weight:800}.kaart p{margin:0;font-size:19px;color:#dccfff}
+#naam{justify-content:flex-start;align-items:center}
+.namen{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:17px}.namen label{display:grid;gap:3px;color:#dccfff}.nv{width:100%;height:54px;border-radius:18px;border:0;text-align:center;font:800 24px "Baloo 2",system-ui,sans-serif;color:var(--paars);background:#fff;-webkit-user-select:text;user-select:text}
+#naam form{align-items:stretch}#naam .kleuren,#naam .ruiters{justify-content:center;margin:0}.kaart{touch-action:pan-y}#naam .kaart{gap:10px}#naam .kaart *{flex-shrink:0}
+@media(max-height:480px){.duo,.kaart .duo{display:flex;gap:22px;justify-content:flex-start}.kaart .duo{justify-content:center;gap:16px}.ruiters{flex-wrap:nowrap}.ruiter.dicht::after,.kaart .ruiter.dicht::after{height:50px;background-size:24px}#naam .kaart{width:min(520px,100%)}.ruiter{font-size:13px;gap:0}.ruiter img,.kaart .ruiter img{width:50px;height:50px;border-radius:15px;border-width:3px}.ruiters{margin-top:8px;gap:10px}#naam .kaart{padding:12px 20px;gap:5px}#naam .kaart h2{font-size:24px}#naam .kaart p{font-size:14px}.nv{height:42px;font-size:20px}#naam .skin{width:38px;height:38px}#naam .knop{min-height:44px;font-size:18px}}
+.rij{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.groot{display:flex;align-items:center;gap:10px;font-size:40px;font-weight:800;color:var(--geel)}
+#open .kaart{overflow:visible;padding-top:min(90px,16vh)}#open svg.kist{width:min(210px,34vh);overflow:visible}
+#open .deksel{transform-origin:20px 62px}#open.los .kist{animation:schud .9s}#open.los .deksel{animation:klap .5s .9s both}#open.los .licht{animation:op .6s .95s both}#open.los .buit{animation:pop .5s 1.200s both}
+@keyframes schud{0%,100%{transform:none}15%,45%,75%{transform:rotate(-5deg) translateY(-5px)}30%,60%,90%{transform:rotate(5deg)}}@keyframes klap{to{transform:rotate(-52deg) translateY(-14px)}}@keyframes op{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}@keyframes pop{from{opacity:0;transform:scale(.4)}70%{transform:scale(1.120)}to{opacity:1;transform:none}}.licht{transform-origin:80px 60px}
+@media(max-height:480px){#open .kaart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 28px;width:min(600px,100%);padding:44px 28px 20px;align-items:center}#open svg.kist{width:170px}#open .rij{grid-column:1/-1}#open #buitk,#open.super #buitk{width:80px;height:80px}#open .groot{font-size:32px;justify-content:center}}
+</style>
+<section class="scherm" id="naam"><form class="kaart" id="naamform"><h2>Wie doet er mee?</h2><div class="namen"><label>Naam ruiter<input id="ruiterveld" class="nv" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false"></label><label>Naam unicorn<input id="naamveld" class="nv" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false"></label></div><p id="kiestekst"></p><div class="duo"><div class="ruiters" id="naamunicorns"></div><div class="ruiters" id="naamruiters"></div></div><p class="kl0">Kies een kleur</p><div class="kleuren kl0" id="naamskins"></div><button class="knop" type="submit">Klaar</button></form></section>
+<style>
+@media(max-height:480px){.kl{display:flex;gap:14px;align-items:center;margin-top:8px}.kl .kleuren{margin:0;gap:7px;flex-wrap:nowrap}.kl .skin{width:36px;height:36px;border-width:3px}.kl .skin:disabled::after{line-height:30px;font-size:19px}#menu .klein{margin:0;padding:2px 12px;white-space:nowrap}}
+.klein{min-height:46px;font-size:18px;padding:4px 18px;border-radius:15px;margin-top:16px;display:inline-flex;align-items:center;gap:9px}.klein svg{width:22px}
+#tekenen{align-items:center;pointer-events:none}#tekenen>div{pointer-events:auto}
+.atelier{background:var(--paars);border-radius:30px;padding:16px;display:grid;grid-template-columns:auto auto;gap:14px;max-height:100%;touch-action:none}
+#tekendoek{width:min(38vw,62vh,430px);height:min(38vw,62vh,430px);border-radius:22px;display:block;touch-action:none;box-shadow:inset 0 0 0 4px rgba(255,255,255,.35);cursor:crosshair}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.tabs button,.rijtje button{min-height:46px;border-radius:14px;background:#5c3aa8;color:#e6dcff;font-weight:800;font-size:17px;padding:0 12px}.tabs .nu,.rijtje .nu{background:var(--geel);color:#4a2500}
+.hulp{display:flex;flex-direction:column;gap:11px;width:216px;justify-content:space-between}
+#verven{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.verf{aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.55);padding:0}.verf.nu{outline:4px solid var(--geel);border-color:#fff}
+#vormen{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.gereed{aspect-ratio:1;border-radius:13px;background:#5c3aa8;padding:0;display:grid;place-items:center}.gereed canvas{width:78%;height:auto}.gereed.nu{background:var(--geel)}.gereed.nu canvas{filter:brightness(.25)}
+.rijtje{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:7px}.rijtje button{padding:0 6px;display:grid;place-items:center}.rijtje i{border-radius:50%;background:currentColor;display:block}.rijtje button:disabled{opacity:.45}#gloei[aria-pressed=true]{background:var(--teal);color:#fff}
+.hulp .rijtje .knop{background:var(--geel);color:#4a2500;border-radius:15px}.hulp .rijtje .knop.zacht{background:#fff;color:var(--paars)}
+.hulp .knop{min-height:50px;font-size:21px;padding:4px 10px}.hulp .zacht{font-size:17px}
+@media(orientation:portrait){#tekenen{align-items:flex-end;justify-content:center}#tekendoek{width:min(46vw,400px);height:min(46vw,400px)}}
+@media(max-height:480px){.atelier{padding:9px;gap:9px;border-radius:20px}#tekendoek{width:min(38vw,66vh);height:min(38vw,66vh)}.tabs{margin-bottom:6px}.tabs button,.rijtje button{min-height:32px;font-size:14px;border-radius:10px}.hulp{gap:6px;width:206px}#verven{gap:5px;grid-template-columns:repeat(10,1fr)}#verven{gap:3px}.verf{border-width:2px}#vormen{grid-template-columns:repeat(8,1fr);gap:3px}.gereed{border-radius:7px}.hulp .knop{min-height:36px;font-size:16px}.klein{min-height:36px;font-size:15px;margin-top:8px}}
+</style>
+<section class="scherm" id="tekenen"><div class="atelier"><div><div class="tabs"><button type="button" data-p="0">Schouder</button><button type="button" data-p="1">Bil</button></div><canvas id="tekendoek" aria-label="Tekenvel"></canvas></div>
+<div class="hulp"><div id="verven"></div><div id="vormen"></div><div class="rijtje"><button type="button" data-w="9" aria-label="Dun"><i style="width:8px;height:8px"></i></button><button type="button" data-w="18" aria-label="Middel"><i style="width:15px;height:15px"></i></button><button type="button" data-w="34" aria-label="Dik"><i style="width:25px;height:25px"></i></button></div>
+<div class="rijtje"><button type="button" id="pen" data-s="pen">Pen</button><button type="button" id="gum" data-s="gum">Gom</button><button type="button" id="terug">Terug</button></div><div class="rijtje"><button type="button" id="wis">Leeg</button><button type="button" id="origineel">Herstel</button><button type="button" id="gloei" aria-pressed="true">Gloeit</button></div>
+<div class="rijtje"><button class="knop zacht" id="tekenweg" type="button">Annuleer</button><button class="knop" id="tekenklaar" type="button">Klaar</button></div></div></div></section>
+<section class="scherm midden" id="open"><div class="kaart"><svg class="kist" viewBox="0 0 160 150" aria-hidden="true"><g class="licht"><path d="M80 66 20 -10h30zM80 66 66 -24h28zM80 66 110 -10h30z" fill="#ffe89a"/></g><g class="deksel"><path d="M16 62V48q0-26 26-26h76q26 0 26 26v14z" fill="#17c7ba"/><path d="M66 22h28v40H66z" fill="#ffc93c"/></g><path d="M16 62h128v66q0 12-12 12H28q-12 0-12-12z" fill="#0fa79c"/><path d="M66 62h28v78H66z" fill="#ffc93c"/><path d="M80 76 94 92 80 122 66 92z" fill="#a874ff"/><path d="M80 76 94 92H66z" fill="#d3b5ff"/></svg><div class="buit"><div class="groot"><span id="buit"></span></div><p id="buit2" style="font-size:24px;color:#fff"></p><i id="buitk"></i></div><div class="rij"><button class="knop" id="boxneem" type="button">Meteen gebruiken</button><button class="knop zacht" id="boxok" type="button">Top</button></div></div></section>
+<section class="scherm midden" id="einde"><div class="kaart"><h2 id="uitslag" style="font-size:56px;color:var(--geel)"></h2><p id="uitslagnaam" style="color:#fff;font-size:22px"></p><div class="rij" style="gap:26px"><div><div class="groot">+<span id="winst"></span></div><p>brawlpunten</p></div><div><div class="groot" style="color:#d3b5ff"><span id="winstk"></span></div><p>kristallen</p></div></div><p id="boxtekst"></p><div class="rij"><button class="knop" id="nogeens" type="button">Nog eens</button><button class="knop zacht" id="naarmenu" type="button">Menu</button></div></div></section>
+
+<style>
+#hud{position:fixed;inset:0;display:none;pointer-events:none}#hud.aan{display:block}
+#hud button,#stuur{pointer-events:auto}
+#stuur{position:absolute;left:0;top:90px;bottom:0;width:50%;touch-action:none}
+#ring{position:absolute;left:calc(118px + var(--l));top:auto;bottom:auto;width:132px;height:132px;margin:-66px;border-radius:50%;border:5px solid rgba(255,255,255,.75);background:rgba(38,16,90,.28);display:grid;place-items:center}
+#stuur:not(.vast) #ring{top:calc(100% - 104px - var(--b))!important;left:calc(112px + var(--l))!important}
+#knop{width:62px;height:62px;border-radius:50%;background:#fff;box-shadow:0 5px 0 rgba(38,16,90,.35);display:grid;place-items:center}#knop svg{width:40px}
+.actie{position:absolute;border-radius:50%;padding:0;display:grid;place-items:center;touch-action:none;font-weight:800}
+#spring{right:calc(24px + var(--r));bottom:calc(84px + var(--b));width:116px;height:116px;background:var(--teal);box-shadow:0 7px 0 var(--tealdiep)}#spring:active{transform:translateY(5px);box-shadow:0 2px 0 var(--tealdiep)}#spring svg{width:58px}
+#kracht{right:calc(152px + var(--r));bottom:calc(52px + var(--b));width:98px;height:98px;background:conic-gradient(var(--geel) calc(var(--v,0)*360deg),rgba(38,16,90,.65) 0)}
+#kracht span{width:78px;height:78px;border-radius:50%;background:#5c3aa8;display:grid;place-items:center}#kracht svg{width:48px;opacity:.55}#kracht.klaar span,#kracht.bezig span{background:#9a5cff}#kracht.klaar svg,#kracht.bezig svg{opacity:1}#kracht.klaar{animation:klop .7s infinite alternate}@keyframes klop{to{transform:scale(1.100)}}
+.top{position:absolute;top:calc(12px + var(--t));left:calc(18px + var(--l));right:calc(18px + var(--r));display:flex;gap:16px;align-items:center}
+#plaats{font-size:56px;font-weight:800;line-height:1;min-width:76px;text-shadow:0 4px 0 var(--paars)}
+.pil{background:var(--diep);border-radius:99px;padding:6px 16px;font-size:18px;white-space:nowrap;display:flex;gap:8px;align-items:center}.pil svg{width:18px}
+.lijn{flex:1;height:12px;border-radius:6px;background:rgba(38,16,90,.45);position:relative;margin:0 12px}.lijn i{position:absolute;top:50%;width:20px;height:20px;margin:-10px;border-radius:50%;background:#cbbcf0;border:3px solid var(--diep)}.lijn #m0{width:30px;height:30px;margin:-15px;background:var(--geel);z-index:1}
+#melding{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:clamp(80px,17vw,170px);font-weight:800;line-height:1;text-shadow:0 7px 0 var(--paars)}#melding.pop{animation:tel .5s both}@keyframes tel{from{transform:scale(2);opacity:0}to{transform:none;opacity:1}}
+.tip{position:absolute;white-space:nowrap;background:#fff;color:var(--paars);border-radius:99px;padding:3px 14px;font-size:17px;display:none;pointer-events:none}#hud.tips .tip{display:block}.actie .tip{bottom:calc(100% + 12px);right:0}#kracht .tip{right:62%;bottom:calc(100% + 8px)}#spring .tip{right:-4px;bottom:calc(100% + 12px)}#ring .tip{bottom:calc(100% + 12px)}#kracht .tip,#spring .tip{width:auto;height:auto}
+#pauzescherm{z-index:3;background:rgba(38,16,90,.45)}
+@media(max-width:700px),(max-height:480px){#plaats{font-size:40px;min-width:54px}.pil{font-size:15px;padding:5px 11px}.top{gap:8px}#spring{width:96px;height:96px}#kracht{width:84px;height:84px;right:calc(130px + var(--r))}#kracht span{width:66px;height:66px}}
+@media(max-width:480px){.lijn{position:absolute;left:0;right:0;top:62px}}
+</style>
+<div id="hud">
+  <div id="stuur"><div id="ring"><div id="knop"><svg viewBox="0 0 40 24" fill="none" stroke="#7a4be0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 3 12l8 8M29 4l8 8-8 8"/></svg></div><b class="tip">Sleep om te sturen</b></div></div>
+  <div class="top"><span id="plaats">1e</span><span class="pil" id="ronde">Ronde 1 van 2</span><span class="pil"><svg viewBox="0 0 64 80" aria-hidden="true"><path d="M32 2 56 26 32 78 8 26Z" fill="#a874ff"/><path d="M32 2 56 26H8Z" fill="#d3b5ff"/></svg><span id="kris">0</span></span><div class="lijn"><i id="m0"></i><i id="m1"></i><i id="m2"></i><i id="m3"></i></div><button class="rond" id="pauze" type="button" aria-label="Pauze"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></div>
+  <div id="melding" aria-live="polite"></div>
+  <button class="actie" id="kracht" type="button" aria-label="Kracht"><span><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path class="kt" d="M24 25a4 4 0 1 1 4-4c0 7-13 9-15-1C11 9 24 4 32 10c10 8 6 25-6 29-5 2-10 1-13-1"/><path class="ka" stroke-linejoin="round" d="M5 38 18 15l8 13 5-7 12 17z"/></svg></span><b class="tip" id="krachttip">Telekinese als de ring vol is</b></button>
+  <button class="actie" id="spring" type="button" aria-label="Springen"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 40V10M10 23 24 9l14 14"/></svg><b class="tip">Springen</b></button>
+</div>
+<section class="scherm midden" id="pauzescherm" style="padding-top:20px"><div class="kaart"><h2>Pauze</h2><p id="ziel"></p><button class="knop" id="verder" type="button">Verder</button><button class="knop zacht" id="stop" type="button">Stoppen</button></div></section>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

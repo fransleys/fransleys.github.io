@@ -1,0 +1,107 @@
+import * as T from 'three';
+import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { clone } from '../vendor/SkeletonUtils.js';
+import { standaard, alsTextuur } from './teken.js';
+import { haalBuffer, haalTextuur } from './laden.js';
+export const tex = async (u, srgb) => { const t = await haalTextuur(u); t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
+export const glb = async u => new GLTFLoader().parseAsync(await haalBuffer(u), '');
+const kinds = {}, riders = {};
+// waar het teken komt, gemeten op het lijf in rust: x, y en grootte voor schouder en bil
+export const PLEK = { telekinese: [[0.166, -0.05, 0.215], [-0.152, -0.055, 0.235]], aarde: [[0.205, -0.135, 0.2], [-0.16, -0.06, 0.235]] };
+const vast = {}; const basisTeken = k => vast[k] ||= standaard(k).map(alsTextuur);
+const SZ = 0.76, KRUIS = { ridder: -0.24, ninja: -0.235, astronaut: -0.225, piraat: -0.24 }, ZADEL = { telekinese: 0.005, aarde: 0.02 };
+const st = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+async function loadRider(n) {
+  const b = `models/ruiter-${n}`, [g, map, mr, nm] = await Promise.all([glb(b + '.glb'), tex(b + '-color.jpg', true), tex(b + '-mr.jpg'), tex(b + '-normal.jpg')]);
+  let geo; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) geo = o.geometry.clone().applyMatrix4(o.matrixWorld); });
+  const p = geo.attributes.position, flap = new Float32Array(p.count), wide = n === 'astronaut' ? 0.05 : 0.1;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (n === 'ridder' && x < -0.075 && y < 0.13) flap[i] = st(0.13, -0.3, y);          // cape
+    if (n === 'ninja' && x < -0.13 && y > -0.13 && y < 0.15) flap[i] = st(-0.13, -0.33, x);  // sjaal
+    if (n === 'piraat' && x < -0.07 && y < 0.2 && y > -0.36) flap[i] = 0.55 * st(0.2, -0.3, y) * st(-0.07, -0.16, x);  // haar en jaspand
+    p.setZ(i, z + Math.sign(z) * wide * st(KRUIS[n] + 0.06, KRUIS[n] - 0.1, y) * st(0.02, 0.07, Math.abs(z)));  // benen om de flanken
+  }
+  geo.setAttribute('flap', new T.BufferAttribute(flap, 1)); riders[n] = { geo, map, mr, nm, seat: KRUIS[n] };
+}
+export async function loadUnicorn() {
+  await Promise.all([...['telekinese', 'aarde'].map(async k => {
+    const b = `models/unicorn-${k}`, [g, map, mr, nm] = await Promise.all([glb(b + '.glb'), tex(b + '-color.jpg', true), tex(b + '-mr.jpg'), tex(b + '-normal.jpg')]);
+    kinds[k] = { g, map, mr, nm };
+  }), ...['ridder', 'ninja', 'astronaut', 'piraat'].map(loadRider)]);
+}
+export class Unicorn {
+  constructor(kind = 'telekinese', hue = 0) {
+    this.root = new T.Group(); this.scaler = new T.Group(); this.scaler.scale.setScalar(2.1); this.root.add(this.scaler);
+    this.u = { hue: { value: hue }, glow: { value: 0.25 }, soort: { value: 0 }, da: { value: null }, db: { value: null }, pa: { value: new T.Vector3() }, pb: { value: new T.Vector3() }, gloei: { value: 1 } }; this.air = 0; this.cheer = 0; this.setKind(kind);
+  }
+  setKind(kind) {
+    if (this.kind === kind) return;
+    const src = kinds[kind], rn = this.rn; this.kind = kind; this.rust = null; this.u.soort.value = kind === 'aarde' ? 1 : 0; this.u.pa.value.set(...PLEK[kind][0]); this.u.pb.value.set(...PLEK[kind][1]); this.setTeken(null);
+    if (this.body) { this.setRider(null); this.mixer.stopAllAction(); this.body.removeFromParent(); this.mat.dispose(); }
+    this.body = clone(src.g.scene); this.body.position.y = 0.5; this.scaler.add(this.body);
+    const m = this.mat = new T.MeshStandardMaterial({ map: src.map, metalnessMap: src.mr, roughnessMap: src.mr, normalMap: src.nm, metalness: 0.75, roughness: 1 });
+    m.onBeforeCompile = s => {
+      s.uniforms.uHue = this.u.hue; s.uniforms.uGlow = this.u.glow; s.uniforms.uSoort = this.u.soort; for (const [a, b] of [['uDa', 'da'], ['uDb', 'db'], ['uPa', 'pa'], ['uPb', 'pb'], ['uGloei', 'gloei']]) s.uniforms[a] = this.u[b];
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRust, vRn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRust = position; vRn = normal;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        uniform float uHue; uniform float uGlow; uniform float uSoort, uGloei; uniform sampler2D uDa, uDb; uniform vec3 uPa, uPb; varying vec3 vRust, vRn; float gGlow, gBlad; vec4 gDec;
+        vec4 teken(sampler2D t, vec3 p) { vec2 q = (vRust.xy - p.xy) / p.z; if (vRust.z < 0.) q.x = -q.x; vec4 c = texture2D(t, q + .5); vec2 e = smoothstep(.5, .47, abs(q)); return vec4(c.rgb, c.a * e.x * e.y * step(.035, abs(vRust.z)) * smoothstep(.12, .38, vRn.z * sign(vRust.z))); }`).replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; gGlow = smoothstep(.08,.35,min(c.g,c.b)-c.r) * smoothstep(.3,.6,c.g);
+          gGlow = 0.; gBlad = uSoort * smoothstep(.06, .3, c.g - max(c.r, c.b));
+          vec3 k = vec3(.57735); float cs = cos(uHue), sn = sin(uHue);
+          vec3 h = c*cs + cross(k,c)*sn + k*dot(k,c)*(1.-cs);
+          diffuseColor.rgb = mix(max(h,0.), c, gGlow);
+          vec4 a = teken(uDa, uPa), b = teken(uDb, uPb); gDec = a.a > b.a ? a : b; diffuseColor.rgb = mix(diffuseColor.rgb, gDec.rgb, gDec.a); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += gDec.rgb * gDec.a * uGloei * uGlow + diffuseColor.rgb * gBlad * max(0., uGlow - .3) * .7;`);
+    };
+    this.bones = {};
+    this.body.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.material = m; o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
+    this.mixer = new T.AnimationMixer(this.body); this.act = {};
+    for (const c of src.g.animations) { const a = this.act[c.name] = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'idle' ? 1 : 0); }
+    this.w = { idle: 1, walk: 0, gallop: 0 }; if (rn) this.setRider(rn);
+  }
+  // Eigen tekening (twee doeken) of het standaardteken
+  setTeken(doeken, gloei = true) {
+    for (const t of this.eigen || []) t.dispose(); this.eigen = doeken ? doeken.map(alsTextuur) : null;
+    const [a, b] = this.eigen || basisTeken(this.kind); this.u.da.value = a; this.u.db.value = b; this.u.gloei.value = gloei ? 1 : 0;
+  }
+  ververs() { for (const t of this.eigen || []) t.needsUpdate = true; }
+  // Zet een ruiter in het zadel; hij hangt vast aan de rug en beweegt mee.
+  setRider(n) {
+    this.rn = n;
+    if (this.rider) { this.rider.removeFromParent(); this.rider.children[0].material.dispose(); this.rider = null; }
+    const r = riders[n]; if (!r) return;
+    const u = this.ru = { t: { value: 0 }, wind: { value: 0 }, lean: { value: 0 } }, m = new T.MeshStandardMaterial({ map: r.map, metalnessMap: r.mr, roughnessMap: r.mr, normalMap: r.nm, metalness: 0.7, roughness: 1, side: T.DoubleSide });
+    m.onBeforeCompile = s => { s.uniforms.uT = u.t; s.uniforms.uWind = u.wind; s.uniforms.uLean = u.lean;
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+        attribute float flap; uniform float uT, uWind, uLean;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float w = flap * uWind; transformed.x -= w * (.13 + .035 * sin(uT * 13. + position.y * 16.)); transformed.y += w * (.12 + .05 * sin(uT * 15. + position.x * 20.)); transformed.z += flap * .03 * sin(uT * 9. + position.y * 12.);
+          float a = uLean * smoothstep(${(r.seat - 0.02).toFixed(3)}, .35, position.y), sy = ${r.seat.toFixed(3)}; vec2 q = vec2(transformed.x, transformed.y - sy); transformed.x = q.x * cos(a) - q.y * sin(a); transformed.y = sy + q.x * sin(a) + q.y * cos(a); }`); };
+    m.customProgramCacheKey = () => 'ruiter-' + n;
+    const mesh = new T.Mesh(r.geo, m); mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(SZ); mesh.position.y = -r.seat * SZ;
+    this.rider = new T.Group(); this.rider.add(mesh); this.seat = new T.Vector3(-0.055, ZADEL[this.kind], 0).sub(new T.Vector3(-0.02, 0, 0)); this.rider.position.copy(this.seat); this.bones.spine.add(this.rider);
+  }
+  // speed in eenheden per seconde; air = 0..1 in de lucht
+  update(dt, speed, air = 0) {
+    this.time = (this.time || 0) + dt; this.fast = (this.fast || 0) + (Math.min(1, speed / 14) - (this.fast || 0)) * Math.min(1, dt * 4);
+    const t = { idle: speed < 0.4 ? 1 : 0, walk: speed >= 0.4 && speed < 5 ? 1 : 0, gallop: speed >= 5 ? 1 : 0 };
+    for (const n in t) { this.w[n] += (t[n] - this.w[n]) * Math.min(1, dt * 9); this.act[n].setEffectiveWeight(this.w[n]); }
+    this.act.walk.setEffectiveTimeScale(Math.max(0.6, speed / 2)); this.act.gallop.setEffectiveTimeScale(T.MathUtils.clamp(speed / 12.5, 0.7, 1.75) * (1 - air * 0.75));
+    // De mixer schrijft stilstaande botten niet elk beeld opnieuw: eerst de houding van het steigeren terugdraaien,
+    // anders telt die beeld na beeld op en maakt de unicorn een salto.
+    if (this.rust) { for (const n in this.rust) this.bones[n].quaternion.copy(this.rust[n]); this.rust = null; }
+    this.mixer.update(dt);
+    this.air += (air - this.air) * Math.min(1, dt * 10);
+    if (this.cheer > 0) {                    // steigeren als je wint
+      const k = Math.sin(Math.min(1, this.cheer) * Math.PI), b = this.bones, w = Math.sin(this.cheer * 22) * 0.35 * k; this.cheer -= dt * 0.55;
+      this.rust = {}; for (const n of ['hips', 'HUL', 'HUR', 'FUL', 'FUR', 'FLL', 'FLR', 'head']) this.rust[n] = b[n].quaternion.clone();
+      b.hips.rotation.z += 0.75 * k; b.HUL.rotation.z -= 0.75 * k; b.HUR.rotation.z -= 0.75 * k; b.FUL.rotation.z += (0.7 + w) * k; b.FUR.rotation.z += (0.7 - w) * k; b.FLL.rotation.z -= 1.1 * k; b.FLR.rotation.z -= 1.1 * k; b.head.rotation.z -= 0.3 * k;
+    }
+    if (this.rider) {                        // de ruiter vangt het schommelen van de rug grotendeels op
+      const b = this.bones, tilt = b.hips.rotation.z + b.spine.rotation.z, up = Math.max(0, this.cheer);
+      this.rider.rotation.x = -(this.roll || 0) * 0.6; this.rider.rotation.z = -tilt * (up > 0 ? 0.35 : 0.6) - 0.05 * this.fast; this.rider.position.y = this.seat.y + this.fast * 0.012 * (1 + Math.sin(this.act.gallop.time / 0.52 * 6.283 + 1)) + this.air * 0.02;
+      this.ru.t.value = this.time; this.ru.wind.value = this.fast; this.ru.lean.value = -0.16 * this.fast - 0.12 * this.air + 0.03 * Math.sin(this.time * 2) * (1 - this.fast);
+    }
+  }
+}
