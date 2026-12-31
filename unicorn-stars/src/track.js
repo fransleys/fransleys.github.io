@@ -1,19 +1,26 @@
 import * as T from 'three';
 export const HALF = 5;                       // halve breedte van de baan
 // Een plan: punten [x, y, z] van een gesloten baan, en loopings of schroeven op plek u (0 tot 1).
-export const STANDAARD = { pts: [[0, 0, 0], [70, 0, -4], [125, 4, 18], [150, 9, 68], [118, 13, 112], [66, 11, 118], [34, 7, 92], [2, 5, 76], [-34, 8, 100], [-82, 12, 104], [-116, 9, 66], [-104, 4, 24], [-60, 0, 4]], stunts: [{ k: 'looping', u: 0.33 }, { k: 'schroef', u: 0.6333 }] };
+export const STANDAARD = { pts: [[0, 30, 0], [77, 31, -4], [138, 22, 20], [165, 5, 75], [130, 2, 123], [73, 17, 130], [37, 25, 101], [2, 13, 84], [-37, 2, 110], [-90, 14, 114], [-128, 31, 73], [-114, 37, 26], [-66, 32, 0]], stunts: [{ k: 'sprong', u: 0.1133 }, { k: 'looping', u: 0.33 }, { k: 'schroef', u: 0.59 }, { k: 'toren', u: 0.8233, kant: 1 }] };
 export let LEN = 1, N = 1;
+export let torens = [];                      // middelpunten van de spiraaltorens
+export let gaten = [];                       // stukken zonder wegdek
+let gat = [];
+export const inGat = s => { s = ((s % LEN) + LEN) % LEN; return gaten.some(g => s > g[0] && s < g[1]); };
 export let zones = [];                       // stukken met een stunt: { k, a, b } in meters langs de baan
 let pos = [], tan = [], up = [], right = [], kr = [], paren = [];
 const Y = new T.Vector3(0, 1, 0), glad = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
 // Looping: de hoek loopt van 0 tot 360 graden, onderaan flauw en bovenaan krap, zoals een echte achtbaan.
-const LOOP = 112, BREED = 15, LUS = []; { let x = 0, y = 0; const n = 160; for (let i = 0; i <= n; i++) { const a = i / n, h = Math.PI * 2 * a - 0.85 * Math.sin(Math.PI * 2 * a); LUS.push([x, y, h]); x += Math.cos(h) * LOOP / n; y += Math.sin(h) * LOOP / n; } }
-export const STUNT = { looping: LUS[160][0], schroef: 92 }, AANLOOP = 45;
+const LOOP = 112, BREED = 17, LUS = []; { let x = 0, y = 0; const n = 160; for (let i = 0; i <= n; i++) { const a = i / n, h = Math.PI * 2 * a - 0.85 * Math.sin(Math.PI * 2 * a); LUS.push([x, y, h]); x += Math.cos(h) * LOOP / n; y += Math.sin(h) * LOOP / n; } }
+// Toren: twee rondjes omhoog rond een kristal, en dan een duikvlucht terug naar beneden. Sprong: een schans, een gat in de baan, en een landing.
+export const TR = 15, TH = 36;
+export const STUNT = { looping: LUS[160][0], schroef: 92, toren: 84, sprong: 88 }, AANLOOP = 45, GAT = [21, 68];
+const schans = x => x < 21 ? 6.3 * (x / 21) ** 2 : x < 68 ? 6.3 + 0.6 * (x - 21) - 0.01335 * (x - 21) ** 2 : 5 * ((88 - x) / 20) ** 2;
 export const kromme = pts => { const c = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p)), true, 'centripetal'); c.arcLengthDivisions = 1600; return c; };
 export function zetBaan(plan) {
   const c = kromme(plan.pts), L = c.getLength(), M = Math.round(L * 1.4), B = []; for (let i = 0; i < M; i++) B.push(c.getPointAt(i / M));
   const basis = (s, o) => { const f = ((s / L % 1) + 1) % 1 * M, i = Math.floor(f) % M; return o.lerpVectors(B[i], B[(i + 1) % M], f - Math.floor(f)); };
-  const st = [...plan.stunts].sort((a, b) => a.u - b.u).map(q => ({ k: q.k, a: q.u * L, b: q.u * L + STUNT[q.k] }));
+  const st = [...plan.stunts].sort((a, b) => a.u - b.u).map(q => ({ k: q.k, kant: q.kant || 1, a: q.u * L, b: q.u * L + STUNT[q.k] }));
   // zijwaartse uitwijking, zodat de in- en uitgang van de looping naast elkaar liggen
   const zij = s => { let w = 0; for (const q of st) if (q.k === 'looping') { if (s < q.a) w -= BREED / 2 * glad((s - q.a + AANLOOP) / AANLOOP); else if (s > q.b) w += BREED / 2 * glad((q.b + AANLOOP - s) / AANLOOP); } return w; };
   const A = new T.Vector3(), Q = new T.Vector3(), V = new T.Vector3(), R = new T.Vector3(), pad = [];
@@ -21,24 +28,31 @@ export function zetBaan(plan) {
     basis(s, A); basis(s + 0.8, Q); basis(s - 0.8, V); const t = Q.sub(V).normalize(), th = V.copy(t).setY(0).normalize(); R.crossVectors(th, Y).normalize(); const p = A.clone().addScaledVector(R, w); p.y += h;
     const u = soort === 'looping' ? th.clone().multiplyScalar(-Math.sin(rol)).addScaledVector(Y, Math.cos(rol)) : soort === 'schroef' ? R.clone().multiplyScalar(-Math.sin(rol)).addScaledVector(Y, Math.cos(rol)) : Y.clone(); pad.push({ p, u, s, z: soort });
   };
-  let s = 0; const stap = 0.7;
+  let s = 0; const stap = 0.7; torens = [];
   for (const q of st) {
     for (; s < q.a - stap / 2; s += stap) zet(s, zij(s), 0, 0, '');
     if (q.k === 'looping') for (let i = 0; i <= 160; i++) { const [x, y, h] = LUS[i]; let w = 0; for (const o of st) if (o !== q && o.k === 'looping') { const v = q.a + x; if (v < o.a) w -= BREED / 2 * glad((v - o.a + AANLOOP) / AANLOOP); else w += BREED / 2 * glad((o.b + AANLOOP - v) / AANLOOP); } zet(q.a + x, w + BREED * (glad((i / 160 - 0.1) / 0.8) - 0.5), y, h, 'looping'); }
+    else if (q.k === 'toren') {
+      const s0 = q.a, w0 = zij(s0); basis(s0, A); basis(s0 + 0.8, Q); basis(s0 - 0.8, V); const m0 = (Q.y - V.y) / Math.max(0.1, Math.hypot(Q.x - V.x, Q.z - V.z)), th = Q.clone().sub(V).setY(0).normalize(), rr = new T.Vector3().crossVectors(th, Y).normalize().multiplyScalar(q.kant), o = A.clone().addScaledVector(rr, w0 * q.kant), n = 1100; let extra = 0;
+      for (let i = 0; i <= n; i++) { const a = i / n, f = a * 4 * Math.PI, x = TR * f; extra = m0 * 18 * (1 - Math.exp(-x / 18) + Math.exp((x - TR * 4 * Math.PI) / 18)); const p = o.clone().addScaledVector(th, TR * Math.sin(f)).addScaledVector(rr, TR * (1 - Math.cos(f))); p.y += TH * (a - 0.5 * Math.sin(2 * Math.PI * a) / (2 * Math.PI)) + extra; const h = 0.6 * glad(a * 12) * glad((1 - a) * 12), naar = th.clone().multiplyScalar(-Math.sin(f)).addScaledVector(rr, Math.cos(f)); pad.push({ p, u: Y.clone().multiplyScalar(Math.cos(h)).addScaledVector(naar, Math.sin(h)), s: s0, z: 'toren' }); }
+      const spil = o.clone().addScaledVector(rr, TR); spil.y += TH / 2; torens.push(spil);
+      for (let v = s0 + stap; v <= q.b; v += stap) zet(v, zij(v), (TH + extra) * (1 - glad((v - s0) / STUNT.toren)), 0, 'toren');
+    }
+    else if (q.k === 'sprong') for (let x = 0; x <= STUNT.sprong; x += stap) { zet(q.a + x, zij(q.a + x), schans(x), 0, 'sprong'); pad[pad.length - 1].gat = x > GAT[0] && x < GAT[1]; }
     else for (let i = 0; i <= 150; i++) { const a = i / 150, h = Math.PI * 2 * a - Math.sin(Math.PI * 2 * a), v = q.a + a * STUNT.schroef; zet(v, zij(v) + 5 * Math.sin(h), 5 * (1 - Math.cos(h)), h, 'schroef'); }
     s = q.b + stap;
   }
   for (; s < L - stap / 2; s += stap) zet(s, zij(s), 0, 0, '');
   // gelijkmatig verdelen over de echte lengte
   const cum = [0]; for (let i = 1; i <= pad.length; i++) cum.push(cum[i - 1] + pad[i % pad.length].p.distanceTo(pad[i - 1].p));
-  LEN = cum[pad.length]; N = Math.round(LEN / 0.72); pos = []; tan = []; up = []; right = []; kr = []; zones = []; paren = []; const ref = [], zone = [];
-  for (let i = 0, k = 0; i < N; i++) { const d = i / N * LEN; while (cum[k + 1] < d) k++; const a = pad[k], b = pad[(k + 1) % pad.length], f = (d - cum[k]) / Math.max(1e-6, cum[k + 1] - cum[k]); pos.push(a.p.clone().lerp(b.p, f)); ref.push(a.u.clone().lerp(b.u, f).normalize()); zone.push(a.z); }
-  for (let k = 0; k < pad.length; k++) { if (!pad[k].z) paren.push([pad[k].s, cum[k]]); const w = pad[k - 1]?.z || ''; if (pad[k].z && !w) zones.push({ k: pad[k].z, a: cum[k], b: cum[k] }); if (pad[k].z) zones[zones.length - 1].b = cum[k]; }
+  LEN = cum[pad.length]; N = Math.round(LEN / 0.72); pos = []; tan = []; up = []; right = []; kr = []; zones = []; paren = []; gat = []; gaten = []; const ref = [], zone = [];
+  for (let i = 0, k = 0; i < N; i++) { const d = i / N * LEN; while (cum[k + 1] < d) k++; const a = pad[k], b = pad[(k + 1) % pad.length], f = (d - cum[k]) / Math.max(1e-6, cum[k + 1] - cum[k]); pos.push(a.p.clone().lerp(b.p, f)); ref.push(a.u.clone().lerp(b.u, f).normalize()); zone.push(a.z); gat.push(!!a.gat); }
+  for (let k = 0; k < pad.length; k++) { if (!pad[k].z) paren.push([pad[k].s, cum[k]]); const w = pad[k - 1]?.z || ''; if (pad[k].z && !w) zones.push({ k: pad[k].z, a: cum[k], b: cum[k] }); if (pad[k].z) zones[zones.length - 1].b = cum[k]; if (pad[k].gat) { if (!pad[k - 1].gat) gaten.push([cum[k], cum[k]]); gaten[gaten.length - 1][1] = cum[k]; } }
   for (let i = 0; i < N; i++) tan.push(pos[(i + 1) % N].clone().sub(pos[(i + N - 1) % N]).normalize());
   const raw = tan.map((t, i) => { if (zone[i]) return 0; const a = tan[(i + N - 6) % N], b = tan[(i + 6) % N]; return a.x * b.z - a.z * b.x; });
   for (let i = 0; i < N; i++) {
     let m = 0; for (let k = -14; k <= 14; k++) m += raw[(i + k + N) % N]; m /= 29;
-    const r = new T.Vector3().crossVectors(tan[i], ref[i]).normalize(); if (!zone[i]) r.applyAxisAngle(tan[i], T.MathUtils.clamp(m * 1.3, -0.3, 0.3)); right.push(r);
+    const r = new T.Vector3().crossVectors(tan[i], ref[i]).normalize(); if (!zone[i]) r.applyAxisAngle(tan[i], T.MathUtils.clamp(m * 2.3, -0.62, 0.62)); right.push(r);
   }
   // overgangen tussen gewone baan en stunt vloeiend maken
   for (let ronde = 0; ronde < 6; ronde++) { const o = right.map(r => r.clone()); for (let i = 0; i < N; i++) right[i].add(o[(i + 1) % N]).add(o[(i + N - 1) % N]).addScaledVector(tan[i], -right[i].dot(tan[i])).normalize(); }
@@ -63,9 +77,9 @@ export function place(obj, s, d, y = 0, yaw = 0, roll = 0) {
 const RAINBOW = ['#ff4d6d', '#ff8a3d', '#ffc933', '#4fcf6b', '#22b8dc', '#4a6cff', '#9b55ff'];
 export const roadTime = { value: 0 };
 export function buildTrack() {
-  const g = new T.Group(), v = [], n = [], rt = [], ru = [], ix = [], q = new T.Vector3(), K = 2;
+  const g = new T.Group(), v = [], n = [], rt = [], ru = [], ix = [], q = new T.Vector3(), K = 7;
   for (let i = 0; i <= N; i++) { const k = i % N; for (let c = 0; c <= K; c++) { const u = c / K; q.copy(pos[k]).addScaledVector(right[k], (u * 2 - 1) * HALF); v.push(q.x, q.y, q.z); n.push(up[k].x, up[k].y, up[k].z); rt.push(right[k].x, right[k].y, right[k].z); ru.push(u, i / N * LEN); } }
-  for (let i = 0; i < N; i++) for (let c = 0; c < K; c++) { const o = i * (K + 1) + c; ix.push(o, o + 1, o + K + 1, o + 1, o + K + 2, o + K + 1); }
+  for (let i = 0; i < N; i++) if (!gat[i]) for (let c = 0; c < K; c++) { const o = i * (K + 1) + c; ix.push(o, o + 1, o + K + 1, o + 1, o + K + 2, o + K + 1); }
   const geo = new T.BufferGeometry(), F3 = (a, k) => new T.Float32BufferAttribute(a, k); geo.setAttribute('position', F3(v, 3)); geo.setAttribute('normal', F3(n, 3)); geo.setAttribute('rt', F3(rt, 3)); geo.setAttribute('ru', F3(ru, 2)); geo.setIndex(ix);
   // Zeven glazen banen: elke baan is licht bol, spiegelt de lucht, glittert en laat lichtpulsen voorbijkomen.
   const mat = new T.MeshStandardMaterial({ roughness: 0.16, metalness: 0, envMapIntensity: 1.5, side: T.DoubleSide });
@@ -97,7 +111,7 @@ export function buildTrack() {
   const prof = side => {
     const pts = [[HALF - 0.05, 0], [HALF + 0.05, 0.42], [HALF + 0.55, 0.42], [HALF + 0.65, -0.55], [0, -1.15]], vv = [], ii = [], m = pts.length;
     for (let i = 0; i <= N; i++) for (const [x, y] of pts) { const k = i % N; q.copy(pos[k]).addScaledVector(right[k], side * x).addScaledVector(up[k], y); vv.push(q.x, q.y, q.z); }
-    for (let i = 0; i < N; i++) for (let a = 0; a < m - 1; a++) { const o = i * m + a; side > 0 ? ii.push(o, o + 1, o + m, o + 1, o + m + 1, o + m) : ii.push(o, o + m, o + 1, o + 1, o + m, o + m + 1); }
+    for (let i = 0; i < N; i++) if (!gat[i]) for (let a = 0; a < m - 1; a++) { const o = i * m + a; side > 0 ? ii.push(o, o + 1, o + m, o + 1, o + m + 1, o + m) : ii.push(o, o + m, o + 1, o + 1, o + m, o + m + 1); }
     let e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(vv, 3)); e.setIndex(ii); e = e.toNonIndexed(); e.computeVertexNormals(); return new T.Mesh(e, edge);
   };
   g.add(prof(1), prof(-1)); return g;

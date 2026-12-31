@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { LEN, HALF, at, frame, place, buildTrack, zones, inZone, plekOpBaan } from './track.js';
+import { LEN, HALF, at, frame, place, buildTrack, zones, gaten, torens, TR, TH, inZone, plekOpBaan } from './track.js';
 import { glb, tex } from './unicorn.js';
 export const START = 12;
 let zaad = 20261; const rnd = () => (zaad = (zaad * 16807) % 2147483647) / 2147483647;
@@ -54,12 +54,16 @@ export async function buildWorld(scene, renderer) {
   const row = (s, d, n = 5, dd = 0) => { for (let i = 0; i < n; i++) cr(s + i * 2.3, d + dd * i); };
   const arc = s => { for (let i = -2; i <= 2; i++) cr(s + i * 2, 0, 2.4 - i * i * 0.28); };
   const og = new T.OctahedronGeometry(0.42, 0).scale(0.8, 1.35, 0.8), om = new T.MeshStandardMaterial({ color: '#c9a2ff', roughness: 0.12, metalness: 0.1, emissive: '#8b46ff', emissiveIntensity: 0.55, flatShading: true });
+  const spitsM = new T.MeshStandardMaterial({ color: '#b79bff', roughness: 0.14, metalness: 0.05, emissive: '#7a3dff', emissiveIntensity: 0.5, flatShading: true }), spitsG = new T.ConeGeometry(1, 1, 6).translate(0, 0.5, 0);
+  const ringM = ['#ffd84a', '#ff7ab8', '#6fe3ff'].map(c => new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55, roughness: 0.3 })), sterV = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 5.2 : 7.6; sterV[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } sterV.closePath();
+  const gatV = new T.Path(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 4.6 : 6.8; gatV[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } gatV.closePath(); sterV.holes.push(gatV);
+  const sterG = new T.ExtrudeGeometry(sterV, { depth: 0.5, bevelEnabled: true, bevelSize: 0.14, bevelThickness: 0.14, bevelSegments: 2 }).rotateY(Math.PI / 2);
   // Alles wat van de vorm van de baan afhangt, wordt hier (opnieuw) gebouwd.
   W.bouw = items => {
     if (B) { scene.remove(B); B.traverse(o => { if (o.userData.eigen) { o.geometry.dispose(); if (o.userData.eigen > 1) o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }); }
     zaad = 20261; B = new T.Group(); scene.add(B); W.fences = []; W.rocks = []; W.crystals = []; W.pads = [];
     const baan = buildTrack(); baan.children.forEach(o => { o.userData.eigen = 2; }); B.add(baan); place(arch, START, 0, 0); place(line, START, 0, 0.03); B.add(arch, line);
-    const S = [], mn = new T.Vector3(1e9, 1e9, 1e9), mx = mn.clone().negate(); for (let i = 0; i < 260; i++) { at(i / 260 * LEN, F); S.push(F.p.clone()); mn.min(F.p); mx.max(F.p); }
+    const S = [], mn = new T.Vector3(1e9, 1e9, 1e9), mx = mn.clone().negate(); for (let i = 0; i < 420; i++) { at(i / 420 * LEN, F); S.push(F.p.clone()); mn.min(F.p); mx.max(F.p); }
     const done = [], put = (kind, n, sz0, sz1, near, far) => {
       const im = new T.InstancedMesh(kind.geo, kind.mat, n), m = new T.Matrix4(), q = new T.Quaternion(), top = kind.geo.boundingBox.max.y; let k = 0, tries = 0;
       while (k < n && tries++ < 5000) {
@@ -71,14 +75,21 @@ export async function buildWorld(scene, renderer) {
       im.count = k; im.computeBoundingSphere(); B.add(im);
     };
     put(cas, 7, 11, 16, 9, 34); put(isl, 26, 10, 22, 7, 46);
-    const cl = new T.InstancedMesh(cg, cm, 210), m4 = new T.Matrix4(), bx = Math.max(420, mx.x - mn.x + 170), bz = Math.max(380, mx.z - mn.z + 170);
+    const cl = new T.InstancedMesh(cg, cm, 330), m4 = new T.Matrix4(), bx = Math.max(420, mx.x - mn.x + 170), bz = Math.max(380, mx.z - mn.z + 170);
     for (let i = 0; i < 210;) {
       const cx = (rnd() - 0.5) * bx + (mn.x + mx.x) / 2, cz = (rnd() - 0.5) * bz + (mn.z + mx.z) / 2, cy = mn.y - 26 - rnd() * 16, big = 7 + rnd() * 9;
       for (let k = 0; k < 6 && i < 210; k++, i++) { const r = big * (0.45 + rnd() * 0.55); m4.makeScale(r * 1.5, r * 0.7, r).setPosition(cx + (k - 2.5) * big * 0.8, cy + rnd() * 2, cz + (rnd() - 0.5) * big); cl.setMatrixAt(i, m4); }
     }
-    cl.computeBoundingSphere(); B.add(cl);
+    // en wolken tussen de heuvels, op afstand van de baan
+    let wn = 210; for (let pg = 0; pg < 900 && wn < 330; pg++) { const big = 4 + rnd() * 6, cx = (rnd() - 0.5) * (bx - 40) + (mn.x + mx.x) / 2, cz = (rnd() - 0.5) * (bz - 40) + (mn.z + mx.z) / 2, cy = mn.y - 8 + rnd() * (mx.y - mn.y + 14); if (S.some(q => Math.hypot(q.x - cx, q.z - cz) < big * 3.6 + 9) || done.some(o => o.p.distanceTo(new T.Vector3(cx, cy, cz)) < o.r + big * 2)) continue;
+      for (let k = 0; k < 5 && wn < 330; k++) { const r = big * (0.5 + rnd() * 0.5) * (1 - Math.abs(k - 2) * 0.17); m4.makeScale(r * 1.4, r * 0.72, r).setPosition(cx + (k - 2) * big * 0.85, cy + rnd(), cz + (rnd() - 0.5) * big * 0.7); cl.setMatrixAt(wn++, m4); } }
+    cl.count = wn; cl.computeBoundingSphere(); B.add(cl);
+    // spiraaltoren: kristallen spits op een eiland
+    for (const p of torens) { const y0 = p.y - TH / 2 - 3, e = new T.Mesh(isl.geo, isl.mat), sc = TR * 1.25; e.scale.setScalar(sc); e.position.set(p.x, y0 + (0.22 - isl.geo.boundingBox.max.y) * sc, p.z); B.add(e); for (const [dx, dz, r, h] of [[0, 0, 3.7, TH + 17], [2.9, 1.4, 2.2, TH * 0.62], [-2.6, 1.9, 2, TH * 0.45], [-0.6, -3.1, 2.3, TH * 0.8]]) { const m = new T.Mesh(spitsG, spitsM); m.scale.set(r, h, r); m.position.set(p.x + dx, y0 - 1, p.z + dz); m.rotation.set(dz * 0.022, dx, -dx * 0.022); B.add(m); } }
+    // sterrenringen boven het gat
+    for (const [a, b] of gaten) [0.2, 0.5, 0.8].forEach((q, i) => { const m = new T.Mesh(sterG, ringM[i]); place(m, a + (b - a) * q, 0, 1.6); B.add(m); });
     // stunts: een brede boost aan de ingang en kristallen in het midden
-    for (const z of zones) { for (const d of [-3, 0, 3]) addPad(z.a - 6, d); for (let s = z.a + 8; s < z.b - 4; s += 5) cr(s, z.k === 'looping' ? Math.sin((s - z.a) * 0.09) * 2.4 : 0); }
+    for (const z of zones) { for (const d of [-3, 0, 3]) addPad(z.a - 6, d); for (let s = z.a + 8; s < z.b - 4; s += 5) cr(s, z.k === 'looping' || z.k === 'toren' ? Math.sin((s - z.a) * 0.09) * 2.4 : 0); }
     if (items) {
       for (const q of items) { let s = plekOpBaan(q.u); const z = inZone(s, 20, 12); if (z) s = z.b + 12; s = T.MathUtils.clamp(s, START + 26, LEN - 8); if (q.k === 'hek') { addFence(s); arc(s); } else if (q.k === 'rots') addRock(s, q.d); else if (q.k === 'boost') { addPad(s, q.d); row(s + 5, q.d, 4); } }
       const vol = s => inZone(s, 16, 8) || [...W.fences, ...W.rocks, ...W.pads].some(o => Math.abs(o.s - s - 4) < 11);

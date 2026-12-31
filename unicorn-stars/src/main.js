@@ -1,13 +1,13 @@
 import * as T from 'three';
-import { LEN, HALF, at, frame, place, roadTime, zetBaan, inZone, STANDAARD } from './track.js';
+import { LEN, HALF, at, frame, place, roadTime, zetBaan, inZone, inGat, STUNT, STANDAARD } from './track.js';
 import { loadUnicorn, Unicorn } from './unicorn.js';
 import { buildWorld, START } from './world.js';
 import { maakRenderer, opVoortgang } from './laden.js';
 import * as A from './audio.js';
 import * as G from './save.js';
-import { BaanTekenaar, mini } from './baan.js';
+import { BaanTekenaar, metHeuvels, mini } from './baan.js';
 import { TekenScherm, standaard, uitTekst } from './teken.js';
-const $ = id => document.getElementById(id), S = G.state, rondes = () => LEN > 980 ? 1 : 2, eind = () => START + LEN * rondes(), NEED = 12, SPRONG = 10.4;
+const $ = id => document.getElementById(id), S = G.state, rondes = () => LEN > 1150 ? 1 : 2, eind = () => START + LEN * rondes(), NEED = 12, SPRONG = 10.4;
 const FOES = [{ naam: 'Storm', lane: -3.3 }, { naam: 'Pip', lane: 1.1 }, { naam: 'Saffier', lane: 3.3 }];
 const BOW = ['#ff6b81', '#ffb13d', '#ffe45c', '#6fe08a', '#4fd6ee', '#7d95ff', '#c78bff'];
 let R, scene, cam, W, me, foes = [], mode = 'load', time = 0, paused = false, count = 0, cd = 0, shake = 0;
@@ -15,7 +15,7 @@ const f1 = frame(), f2 = frame(), v1 = new T.Vector3(), v2 = new T.Vector3(), ca
 const input = { x: 0, keys: {} };
 const skinHue = id => (G.SKINS.find(s => s.id === id) || G.SKINS[0]).hue;
 const racer = (u, extra) => ({ u, s: 0, d: 0, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, kalm: 0, vaart: 0, lat: 0, vd: 0, roll: 0, rollV: 0, wob: 0, base: 0, ...extra });
-const RUST = { lat: 0, vd: 0, roll: 0, rollV: 0, wob: 0, base: 0, kalm: 0, vaart: 0, vrij: 0, wijk: null, stunt: false };
+const RUST = { lat: 0, vd: 0, roll: 0, rollV: 0, wob: 0, base: 0, kalm: 0, vaart: 0, vrij: 0, wijk: null, stunt: false, vlucht: false };
 let raceT = 0;                              // seconden sinds de start
 
 async function init() {
@@ -40,8 +40,9 @@ function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(dpr);
 // ---------- baan ----------
 let gebouwd = null;
 function laadBaan() {
+  if (S.banen.some(b => !b.hoog)) S.banen = S.banen.map(metHeuvels);
   const b = S.banen[S.baan] || null, sleutel = b ? JSON.stringify([b.pts, b.items]) : 'standaard'; if (sleutel === gebouwd) return; gebouwd = sleutel;
-  zetBaan(b ? { pts: b.pts, stunts: b.items.filter(q => q.k === 'looping' || q.k === 'schroef') } : STANDAARD); W.bouw(b ? b.items.filter(q => q.k !== 'looping' && q.k !== 'schroef') : null);
+  zetBaan(b ? { pts: b.pts, stunts: b.items.filter(q => STUNT[q.k]) } : STANDAARD); W.bouw(b ? b.items.filter(q => !STUNT[q.k]) : null);
 }
 
 // ---------- schermen ----------
@@ -79,7 +80,7 @@ function banen() {
 }
 function openBaan(nr) { A.unlock(); btNr = nr; const b = S.banen[nr]; $('baannaam').value = b ? b.naam : `Parcours ${S.banen.length + 1}`; bt ||= new BaanTekenaar($, w => w === 'level' ? A.play('level', 0.6) : w === 'bump' ? A.play('bump', 0.25, 1.6) : A.play('crystal', 0.35, 1.3)); mode = 'baan'; show('baanteken'); bt.open(b); }
 function sluitBaan(bewaar, racen) {
-  if (bewaar && bt.pts) { const b = { naam: $('baannaam').value.trim().slice(0, 18) || `Parcours ${S.banen.length + 1}`, pts: bt.pts, items: bt.items }; if (btNr >= 0) S.banen = S.banen.map((q, i) => i === btNr ? b : q); else { S.banen = [...S.banen, b]; btNr = S.banen.length - 1; } S.baan = btNr; G.save(); }
+  if (bewaar && bt.pts) { const b = { naam: $('baannaam').value.trim().slice(0, 18) || `Parcours ${S.banen.length + 1}`, pts: bt.pts, items: bt.items, hoog: 1 }; if (btNr >= 0) S.banen = S.banen.map((q, i) => i === btNr ? b : q); else { S.banen = [...S.banen, b]; btNr = S.banen.length - 1; } S.baan = btNr; G.save(); }
   $('baannaam').blur(); bt.sluit(); laadBaan(); menu(); if (racen) startRace(); else if (!bewaar) banen();
 }
 function kies() { $('naam').classList.toggle('eerste', !S.gekozen); $('kiestekst').textContent = S.gekozen ? 'Kies je unicorn en je ruiter' : 'Kies één unicorn en één ruiter. De rest win je in een box.'; $('ruiterveld').value = S.ruiterNaam; $('naamveld').value = S.naam; drawSkins($('naamskins')); drawRiders($('naamruiters')); drawUnicorns($('naamunicorns')); show('naam'); }
@@ -170,15 +171,15 @@ function startRace() {
   const hues = G.SKINS.filter(s => s.id !== S.skin).map(s => [s.hue, Math.random() + S.skins.includes(s.id)]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
   const rs = G.RUITERS.map(k => k.id).filter(k => k !== S.ruiter).sort(() => Math.random() - 0.5);
   const srt = G.UNICORNS.map(k => [k.id, Math.random() + S.unicorns.includes(k.id)]).sort((a, b) => a[1] - b[1]).map(a => a[0]), soort = [srt[0], srt[1], srt[Math.random() < 0.5 ? 0 : 2]];
-  foes.forEach((f, i) => { Object.assign(f, RUST, { s: START - 5 - [2.6, 0, 2.6][i], d: f.lane, aim: f.lane, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, skill: 0.978 + S.druk + i * 0.014 + Math.random() * 0.06 }); f.u.setKind(soort[i]); f.u.u.hue.value = soort[i] === 'aarde' ? [0, -0.45, 0.5][(i + Math.floor(Math.random() * 3)) % 3] : hues[i]; f.u.setRider(rs[i % rs.length]); f.fel = rs[i % rs.length] === 'piraat' ? 0.5 : 0.2; f.u.root.visible = true; f.u.cheer = 0; });
+  foes.forEach((f, i) => { Object.assign(f, RUST, { s: START - 5 - [2.6, 0, 2.6][i], d: f.lane, aim: f.lane, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, skill: 0.943 + S.druk + i * 0.014 + Math.random() * 0.06 }); f.u.setKind(soort[i]); f.u.u.hue.value = soort[i] === 'aarde' ? [0, -0.45, 0.5][(i + Math.floor(Math.random() * 3)) % 3] : hues[i]; f.u.setRider(rs[i % rs.length]); f.fel = rs[i % rs.length] === 'piraat' ? 0.5 : 0.2; f.u.root.visible = true; f.u.cheer = 0; });
   camP.set(0, 0, 0); Object.assign(rig, RIG0); A.playMusic('race'); show('hud'); $('melding').textContent = ''; $('hud').classList.toggle('tips', S.gespeeld < 2); hud(true);
 }
 const base = () => 15 * (1 + 0.02 * (S.level - 1));
 function advance(r, dt, target) {
   r.stun = Math.max(0, r.stun - dt); r.vrij = Math.max(0, (r.vrij || 0) - dt); r.boost = Math.max(0, r.boost - dt * 4.2);
   // Snelheid leeft: bergop trager, bergaf sneller, en wie lang niets raakt bouwt vaart op.
-  at(r.s, f1); const zone = !r.done && inZone(r.s, 6, 0); if (zone && r.stun <= 0) { if (r.me && !r.stunt) { A.play('boost', 0.8, 0.85); burst(r.u.root.position, 26); } r.boost = Math.max(r.boost, 9); } r.stunt = !!zone; if (r.stun > 0) r.vaart = 0; else r.vaart = Math.min(1, r.vaart + dt * 0.2);
-  const tempo = r.done || zone ? 1 : (0.94 + 0.1 * r.vaart) * (1 - T.MathUtils.clamp(f1.t.y, -0.12, 0.12) * 1.6);
+  at(r.s, f1); const zone = !r.done && inZone(r.s, 6, 0); if (zone && r.stun <= 0) { if (r.me && !r.stunt) { A.play('boost', 0.8, 0.85); burst(r.u.root.position, 26); } r.boost = Math.max(r.boost, zone.k === 'sprong' ? 11 : 9 + Math.max(0, -f1.t.y) * 13); } r.stunt = !!zone; const lucht = !!zone && inGat(r.s); if (r.me && lucht !== !!r.vlucht) { if (lucht) A.play('jump', 0.8, 0.8); else { rig.hv -= 5; shake = 0.35; A.play('bump', 0.5, 0.75); burst(r.u.root.position, 34); } } r.vlucht = lucht; if (r.stun > 0) r.vaart = 0; else r.vaart = Math.min(1, r.vaart + dt * 0.2);
+  const tempo = r.done || zone ? 1 : (0.94 + 0.1 * r.vaart) * (1 - (f1.t.y > 0 ? Math.min(f1.t.y, 0.5) * 0.5 : Math.max(f1.t.y, -0.6) * 0.95));
   const t = r.stun > 0 ? 0.2 : (target * tempo + r.boost) * (r.wob > 0 ? 0.93 : 1); r.v += (t - r.v) * Math.min(1, dt * (r.v > t ? 2.4 : r.boost > 0 ? 4 : 1.7));
   r.s += r.v * dt / Math.max(0.6, 1 + f1.k * r.d);
   // zijdelingse duw en overhellen, als een veer die terugzwiept
@@ -274,7 +275,7 @@ function worldAnim(dt) {
 }
 function pose(r, dt) {
   if (r.stun > 0 && mode === 'race' && Math.random() < dt * 16) { at(r.s, f2); v1.copy(f2.p).addScaledVector(f2.r, r.d + Math.cos(time * 7) * 0.7).addScaledVector(f2.t, 0.9 + Math.sin(time * 7) * 0.7).addScaledVector(f2.u, 2.9); W.spark(v1, Math.random() < 0.5 ? '#ffe45c' : '#ffffff', 0.6, 0.6, 0.5, 0.4); }
-  place(r.u.root, r.s, r.d, r.y + r.base, r.yaw, r.roll + (r.stun > 0 ? Math.sin(r.stun * 30) * 0.06 : 0)); r.u.roll = r.roll; if (r.me && r.y <= 0) r.u.root.rotateZ(T.MathUtils.clamp(rig.a * 0.011, -0.12, 0.13)); if (r.y > 0) r.u.root.rotateZ(T.MathUtils.clamp(r.vy * 0.035, -0.28, 0.3)); r.u.update(dt, r.v, r.y > 0.15 ? 1 : 0);
+  place(r.u.root, r.s, r.d, r.y + r.base, r.yaw, r.roll + (r.stun > 0 ? Math.sin(r.stun * 30) * 0.06 : 0)); r.u.roll = r.roll; if (r.me && r.y <= 0) r.u.root.rotateZ(T.MathUtils.clamp(rig.a * 0.011, -0.12, 0.13)); if (r.y > 0) r.u.root.rotateZ(T.MathUtils.clamp(r.vy * 0.035, -0.28, 0.3)); r.u.update(dt, r.v, r.y > 0.15 || r.vlucht ? 1 : 0);
   if (r.v > 9 && r.y < 0.3 && Math.random() < dt * (r.me ? 34 : 9)) { at(r.s - 1, f2); v1.copy(f2.p).addScaledVector(f2.r, r.d + (Math.random() - 0.5) * 0.8).addScaledVector(f2.u, 0.15); W.spark(v1, BOW[Math.floor(Math.random() * 7)], 1.6, r.boost > 0 ? 0.6 : 0.36, 0.7, 1.8); }
 }
 function camera(dt) {
@@ -286,7 +287,7 @@ function camera(dt) {
   }
   if (mode === 'menu') { at(me.s, f1); const a = Math.sin(time * 0.22) * 0.5 + 0.62, wide = innerWidth > innerHeight; v1.copy(f1.p).addScaledVector(f1.t, Math.cos(a) * 5.7).addScaledVector(f1.r, Math.sin(a) * 5.7).addScaledVector(f1.u, 1.9); v2.copy(f1.p).addScaledVector(f1.u, wide ? (innerHeight < 480 ? 0.6 : 1.12) : 0.3); if (wide) { m4.lookAt(v1, v2, f1.u); const rt = new T.Vector3().setFromMatrixColumn(m4, 0); v2.addScaledVector(rt, -1.25); } cam.position.copy(v1); cam.up.copy(f1.u); cam.lookAt(v2); setFov(46, 1); return; }
   if (mode === 'finish') { at(me.s + 6, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.4 + 2.2).addScaledVector(f2.u, 2.3); at(me.s, f1); v2.copy(f1.p).addScaledVector(f1.r, me.d).addScaledVector(f1.u, 1.2); }
-  else { veer(dt); at(me.s - rig.back, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.72).addScaledVector(f2.u, 4.2 + (rig.back - 7.3) * 0.22 + (me.y + me.base) * 0.4); rig.zij += ((me.steiger > 0 ? 1 : 0) - rig.zij) * Math.min(1, dt * (me.steiger > 0 ? 9 : 4)); if (rig.zij > 0.01) { v1.addScaledVector(f2.r, (me.d > 0 ? -4.6 : 4.6) * rig.zij * zacht).addScaledVector(f2.t, 2.2 * rig.zij).addScaledVector(f2.u, -1.5 * rig.zij); } const zn = inZone(me.s, 4, -4); rig.kijk += ((zn ? (zn.k === 'looping' ? 2.6 : 5) : 7) - rig.kijk) * Math.min(1, dt * 3.2); at(me.s + rig.kijk * (1 - rig.zij * 0.55), f1); v2.copy(f1.p).addScaledVector(f1.r, me.d * 0.55).addScaledVector(f1.u, 0.9 + (me.y + me.base) * 0.35); }
+  else { veer(dt); at(me.s - rig.back, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.72).addScaledVector(f2.u, 4.2 + (rig.back - 7.3) * 0.22 + (me.y + me.base) * 0.4); rig.zij += ((me.steiger > 0 ? 1 : 0) - rig.zij) * Math.min(1, dt * (me.steiger > 0 ? 9 : 4)); if (rig.zij > 0.01) { v1.addScaledVector(f2.r, (me.d > 0 ? -4.6 : 4.6) * rig.zij * zacht).addScaledVector(f2.t, 2.2 * rig.zij).addScaledVector(f2.u, -1.5 * rig.zij); } const zn = inZone(me.s, 4, -4); rig.kijk += ((zn ? ({ looping: 2.6, sprong: 8 }[zn.k] || 5) : 7) - rig.kijk) * Math.min(1, dt * 3.2); at(me.s + rig.kijk * (1 - rig.zij * 0.55), f1); v2.copy(f1.p).addScaledVector(f1.r, me.d * 0.55).addScaledVector(f1.u, 0.9 + (me.y + me.base) * 0.35); }
   if (camP.lengthSq() === 0) { camP.copy(v1); camL.copy(v2); } const k = 1 - Math.exp(-dt * (mode === 'finish' ? 3 : 13)); camP.lerp(v1, k); camL.lerp(v2, k); shake = Math.max(0, shake - dt); cam.position.copy(camP); if (shake > 0) cam.position.y += Math.sin(shake * 60) * shake * 0.25;
   const race = mode !== 'finish'; if (race) cam.position.addScaledVector(f1.u, rig.h + rig.bob); at(me.s - (race ? rig.back * 0.5 : 0), f2); cam.up.copy(f2.u).lerp(YY, 0.4 * T.MathUtils.clamp(f2.u.y * 4 - 3, 0, 1)).normalize(); cam.lookAt(camL); if (race) setFov(rig.fov, 1); else setFov(58, Math.min(1, dt * 5));
   strepen(race ? T.MathUtils.clamp((me.v - 17.5) / 4.5, 0, 1) : 0, dt);
@@ -297,8 +298,10 @@ const zacht = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1;
 function veer(dt) {
   if (dt <= 0) return; const c = T.MathUtils.clamp, telt = mode === 'race', dv = me.v - 15;
   rig.a += (c((me.v - rig.v) / dt, -16, 16) - rig.a) * Math.min(1, dt * 9); rig.v = me.v;
-  const back = telt ? 7.3 + zacht * (c(dv * 0.07, -0.7, 0.6) + rig.a * 0.125) : 5.6, fov = telt ? 58 + zacht * (c(dv * 1.35, -8, 10) + rig.a * 0.55) : 50;
+  const back = telt ? 7.3 + zacht * (c(dv * 0.07, -0.7, 0.6) + rig.a * 0.125) : 5.6, fov = telt ? 58 + zacht * (c(dv * 1.35, -8, 17) + rig.a * 0.55) : 50;
   for (let i = 0; i < 2; i++) { const d = dt / 2; rig.bv += ((back - rig.back) * 62 - rig.bv * 8.5) * d; rig.back += rig.bv * d; rig.fv += ((fov - rig.fov) * 70 - rig.fv * 9) * d; rig.fov += rig.fv * d; rig.hv += (-rig.h * 150 - rig.hv * 11) * d; rig.h += rig.hv * d * zacht; }
+  // in een dal word je in het zadel gedrukt, op een top kom je er even uit
+  at(me.s + 2.5, f1); v1.copy(f1.t); at(me.s - 2.5, f1); if (telt && !inZone(me.s)) rig.hv -= c(v1.sub(f1.t).dot(f1.u) / 5 * me.v * me.v, -14, 14) * dt * 5;
   rig.bob = telt && me.y <= 0 && me.stun <= 0 ? Math.sin(me.u.act.gallop.time / 0.52 * Math.PI * 2) * 0.045 * c(me.v / 15, 0, 1.4) * zacht : rig.bob * Math.exp(-dt * 10);
 }
 // Witte windstrepen langs de rand van het beeld, alleen als het hard gaat.
