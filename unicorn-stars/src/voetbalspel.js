@@ -73,7 +73,8 @@ export class Spel {
   // richten: zonder iets te doen kiest het spel de hoek die de keeper openlaat; met het stuur of door te slepen kies je zelf
   richt(x, y) { if (this.laad) this.laad.wil = hyp(x, y) > 0.25 ? [x, y] : null; }
   kwaliteit(m = this.laad?.m || 0) { const h = zoneBreed(this.niveau), a = Math.abs(m - ZONE) - h; return a <= 0 ? 1 : kl(1 - a / 0.5, 0, 0.93); }
-  spreiding(q, d) { return 0.2 + (1 - q) * 2.3 + d * 0.014; }
+  // hoe groot de ring is waarin de bal belandt: vanaf 11 meter wordt richten snel moeilijker
+  spreiding(q, d) { return 0.2 + (1 - q) * 2.3 + d * 0.014 + Math.max(0, d - 11) ** 1.3 * 0.27; }
   losSchiet() {
     this.houdt = false; const l = this.laad; if (!l) return; this.laad = null; const p = this.mens, b = this.bal; this.traag = 1; if (b.van !== p || this.fase !== 'spel') return;
     const q = this.kwaliteit(l.m), d = hyp(L - p.x, p.z), R = this.spreiding(q, d), a = rnd() * 6.2832, r = Math.sqrt(rnd()) * R, over = Math.max(0, l.m - ZONE - zoneBreed(this.niveau));
@@ -100,7 +101,7 @@ export class Spel {
   denkVrij(p, c) {
     const t = p.t, s = kant(t), m = this.ploeg(t).find(q => q !== p && q !== c), diep = p.loop > 0 || !(m.loop > 0) && s * p.x > s * m.x; p.rol = diep ? 'diep' : 'steun'; let bs = -9, best = p.doel;
     for (let i = 0; i < 22; i++) {
-      let x, z; if (!i) { x = p.doel.x; z = p.doel.z; } else { x = diep ? kl(s * c.x - 1 + rnd() * 13, -L + 5, L - 3.2) : kl(s * c.x - 11 + rnd() * 11, -L + 3, 9); x *= s; z = (rnd() * 2 - 1) * (B - 2.4); }
+      let x, z; if (!i) { x = p.doel.x; z = p.doel.z; } else { x = diep ? kl(s * c.x - 1 + rnd() * 13, -L + 5, L - 3.2) : kl(s * c.x - 11 + rnd() * 11, -L + 3, -L + 11); x *= s; z = (rnd() * 2 - 1) * (B - 2.4); }
       const l = hyp(x - c.x, z - c.z), w = this.baan(c.x, c.z, x, z, t) * 0.75 + kl(this.vrij(x, z, t) / 6, 0, 1) * 0.42 + this.waarde(x, z, t) * (diep ? 0.95 : 0.25) - kl(6 - l, 0, 6) * 0.11 - kl(l - 17, 0, 20) * 0.05 - hyp(x - p.x, z - p.z) * 0.017 - kl(7 - hyp(x - m.doel.x, z - m.doel.z), 0, 7) * 0.05 - (diep ? 0 : Math.abs(s * (c.x - x) - 7) * 0.02 + Math.abs(z) * 0.008) + (i ? 0 : 0.06);
       if (w > bs) { bs = w; best = { x, z }; }
     }
@@ -109,7 +110,7 @@ export class Spel {
   // Tegenpartij heeft de bal: één jaagt, één dekt de gevaarlijkste man, één is de vrije keeper.
   verdedig(t) {
     const b = this.bal, s = kant(t), l = this.ploeg(t), bx = b.x + b.vx * 0.25, bz = b.z + b.vz * 0.25, dg = hyp(b.x + s * L, b.z), af = q => hyp(q.x - bx, q.z - bz) + (q.stun > 0 ? 6 : 0), k = this.keeper[t] = this.keeperVan(t); let over = l.filter(q => q !== k);
-    const hoek = Math.atan2(bz, bx + s * L), uit = b.schot ? 0.9 : kl(dg * 0.27, 1.1, 8); k.rol = 'keeper'; k.doel = { x: kl(-s * L + Math.cos(hoek) * uit, -L + 0.9, L - 0.9), z: Math.sin(hoek) * uit * 0.95 };
+    const hoek = Math.atan2(bz, bx + s * L), uit = b.schot ? 0.9 : kl(dg * 0.2, 1.1, 5); k.rol = 'keeper'; k.doel = { x: kl(-s * L + Math.cos(hoek) * uit, -L + 0.9, L - 0.9), z: Math.sin(hoek) * uit * 0.95 };
     if (b.van && dg < 5.5 && af(k) < 4.2) { k.rol = 'jaag'; k.doel = { x: bx, z: bz }; }
     over.sort((a, c) => af(a) - af(c)); const jager = over[0], rest = over[1]; jager.rol = 'jaag'; const vr = 1.1; jager.doel = b.van ? { x: bx - s * vr * 0.6, z: bz } : { x: bx, z: bz };
     let g = null, gw = -1; for (const q of this.ploeg(1 - t)) { if (q === b.van || q === b.naar) continue; const w = this.waarde(q.x, q.z, 1 - t) + 0.25 * this.baan(b.x, b.z, q.x, q.z, 1 - t); if (w > gw) { gw = w; g = q; } } rest.rol = 'dek'; if (g) { const x = g.x + (b.x - g.x) * 0.24 - s * 1.2, z = g.z + (b.z - g.z) * 0.24; rest.doel = { x: kl(x, -L + 2, L - 2), z: z * 0.95 }; }
@@ -153,7 +154,7 @@ export class Spel {
     if (this.fase !== 'spel') { if (this.fase === 'doel' && p.feest) { p.yaw += dt * 5; } }
     else if (b.naar === p && b.van !== p) { const [x, z] = this.tegemoet(p); naar(x, z, 0.8); if (p === this.mens && !this.auto) { wx = wx * 0.85 + this.knop.x * 0.3; wz = wz * 0.85 + this.knop.z * 0.3; } top *= 1.06; }
     else if (p === this.mens && !this.auto) { if (this.laad) { wx = 0.45; wz = -p.z * 0.02; } else { wx = this.knop.x; wz = this.knop.z; } }
-    else { naar(p.doel.x, p.doel.z, b.van === p ? 0.6 : 1.6); if (p.mik > 0) { wx = s * 0.35; wz = 0; } if (p.rol === 'steun' || p.rol === 'keeper') top *= 0.95; }
+    else { naar(p.doel.x, p.doel.z, b.van === p ? 0.6 : 1.6); if (p.mik > 0) { wx = s * 0.35; wz = 0; } if (p.rol === 'keeper') top *= hyp(p.x + s * L, p.z) > 6 ? 1.18 : 0.95; }
     const m = hyp(wx, wz); if (m > 1) { wx /= m; wz /= m; }
     if (p.stun > 0) wx = wz = 0; if (p.dash > 0) { p.dash -= dt; wx = Math.sin(p.yaw) * 1.75; wz = Math.cos(p.yaw) * 1.75; if (p.dash <= 0 && !p.gepakt) p.stun = Math.max(p.stun, 0.28); }
     const g = Math.min(1, dt * (p.dash > 0 ? 18 : p.stun > 0 ? 5 : 6.5)); p.vx += (wx * top - p.vx) * g; p.vz += (wz * top - p.vz) * g; p.x += p.vx * dt; p.z += p.vz * dt; p.y = Math.max(0, p.y + p.vy * dt); p.vy = p.y > 0 ? p.vy - G * dt : 0; if (p.duik && p.y <= 0) p.duik *= Math.exp(-dt * 6);
