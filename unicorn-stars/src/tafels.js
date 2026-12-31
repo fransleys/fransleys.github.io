@@ -1,0 +1,53 @@
+// Rekentafels: drie poorten over de baan, rijd door het juiste antwoord. Geen tegenstanders, geen klok.
+import * as T from 'three';
+import { LEN, place, inZone } from './track.js';
+export const TAFELS = [1, 2, 3, 4, 5, 6, 7, 10], SOMMEN = 10;
+const BAAN = 3.3, KLEUR = ['#0fa79c', '#7a4be0', '#e0742a'], GOED = '#2fa84f';
+const hussel = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+// Foute antwoorden zijn vlakbij: een keer te veel of te weinig, of uit de tafel ernaast.
+export function opties(n, t) {
+  const g = n * t, ok = v => v > 0 && v !== g, uniek = l => [...new Set(l.filter(ok))], dicht = hussel(uniek([(n + 1) * t, (n - 1) * t, n * (t + 1), n * (t - 1)])), rest = hussel(uniek([g + 1, g + 2, g - 1, g + 10]));
+  return hussel([g, ...uniek([...dicht, ...rest]).slice(0, 2)]);
+}
+// Tien sommen uit de gekozen tafels. Wat nog niet vlot gaat, komt eerst aan bod.
+export function kiesSommen(kies, kennis) {
+  const pot = []; for (const t of kies) for (let n = 1; n <= 10; n++) pot.push({ n, t, w: Math.min(2, kennis[`${n}x${t}`] || 0) + Math.random() * 1.6 + (n === 1 ? 1 : 0), fout: 0 });
+  return hussel(pot.sort((a, b) => a.w - b.w).slice(0, SOMMEN));
+}
+export const voortgang = (t, kennis) => { let s = 0; for (let n = 1; n <= 10; n++) s += Math.min(2, kennis[`${n}x${t}`] || 0); return s / 20; };
+
+function poorten(scene) {
+  const g = new T.Group(), paal = new T.CylinderGeometry(0.17, 0.24, 3.1, 14).translate(0, 1.55, 0), bol = new T.SphereGeometry(0.34, 18, 12).translate(0, 3.2, 0), boog = new T.TorusGeometry(1.52, 0.17, 12, 28, Math.PI).rotateY(-Math.PI / 2).translate(0, 3.1, 0);
+  const goud = new T.MeshStandardMaterial({ color: '#ffc93c', roughness: 0.3, metalness: 0.25, emissive: '#a86400', emissiveIntensity: 0.35 }), wit = new T.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.45 });
+  for (const z of [-1.5, -0.5, 0.5, 1.5]) { const a = new T.Mesh(paal, wit), b = new T.Mesh(bol, goud); a.position.z = b.position.z = z * BAAN; a.castShadow = true; g.add(a, b); }
+  const v = new T.Shape(); v.moveTo(-1.42, 0.05); v.lineTo(1.42, 0.05); v.lineTo(1.42, 3.1); v.absarc(0, 3.1, 1.42, 0, Math.PI); v.closePath(); const vlak = new T.ShapeGeometry(v, 20), p = vlak.attributes.position, uv = vlak.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2.84 + 0.5, p.getY(i) / 4.52); vlak.rotateY(-Math.PI / 2);
+  const deuren = [-1, 0, 1].map((z, i) => {
+    const b = new T.Mesh(boog, new T.MeshStandardMaterial({ color: KLEUR[i], roughness: 0.35, emissive: KLEUR[i], emissiveIntensity: 0.35 })); b.position.z = z * BAAN; b.castShadow = true;
+    const c = document.createElement('canvas'); c.width = 322; c.height = 512; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    const d = new T.Mesh(vlak, new T.MeshBasicMaterial({ map: tex, transparent: true, side: T.DoubleSide, toneMapped: false, fog: false, depthWrite: false })); d.position.z = z * BAAN; d.renderOrder = 2; g.add(b, d); return { b, d, c, tex };
+  });
+  g.visible = false; scene.add(g);
+  const verf = (i, getal, kleur) => { const { c, tex, b } = deuren[i], x = c.getContext('2d'); x.clearRect(0, 0, 322, 512); const v = x.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, kleur + 'e0'); v.addColorStop(0.75, kleur + 'f2'); v.addColorStop(1, kleur + '66'); x.fillStyle = v; x.fillRect(0, 0, 322, 512); x.font = `800 ${getal > 99 ? 178 : 240}px "Baloo 2", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = '#26105a'; x.strokeText(getal, 161, 262); x.fillStyle = '#fff'; x.fillText(getal, 161, 262); tex.needsUpdate = true; b.material.color.set(kleur); b.material.emissive.set(kleur); };
+  return { g, s: 0, t: 0, weg: 0, zet(s, lijst) { this.s = s; this.t = 0; this.weg = 0; lijst.forEach((v, i) => { verf(i, v, KLEUR[i]); deuren[i].d.material.opacity = 1; }); place(g, s, 0, 0); g.visible = true; }, toon(i, v) { verf(i, v, GOED); this.weg = 0.001; this.goed = i; },
+    tik(dt) { if (!g.visible) return; this.t += dt; const k = Math.min(1, this.t * 2.6), q = 1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2; g.scale.set(1, Math.max(0.01, q), 1); if (this.weg) { this.weg += dt; deuren.forEach(({ d }) => { d.material.opacity = Math.max(0, 1 - this.weg * 3); }); if (this.weg > 1.6) g.visible = false; } } };
+}
+
+export class Rekenspel {
+  // bij: { som(tekst, soort), goed(som, meteen), fout(som), ster(n), klaar(meteen, lastig) }
+  constructor(scene, bij) { this.bij = bij; this.sets = [poorten(scene), poorten(scene)]; this.w = 0; this.aan = false; }
+  begin(kies, kennis, tijd) { this.rij = kiesSommen(kies, kennis); this.aantal = this.rij.length; this.kennis = kennis; this.tijd = tijd; this.sterren = 0; this.meteen = 0; this.lastig = new Map(); this.wacht = 0; this.nu = null; this.aan = true; this.sets.forEach(p => { p.g.visible = false; }); this.bij.som('', ''); this.bij.ster(0); }
+  stop() { this.aan = false; this.nu = null; this.sets.forEach(p => { p.g.visible = false; }); this.bij.som('', ''); }
+  volgende(s, v) {
+    const q = this.nu = this.rij.shift(); q.op = opties(q.n, q.t); let z = s + Math.max(48, v * this.tijd); const k = inZone(z, 12, 12); if (k) z += k.b + 14 - ((z % LEN) + LEN) % LEN;
+    this.w ^= 1; const p = this.sets[this.w]; p.zet(z, q.op); q.poort = p; this.bij.som(`${q.n} × ${q.t} = ${q.fout > 1 ? q.n * q.t : "?"}`, "");
+  }
+  // s en d: waar de unicorn is. v: gewone snelheid, om de afstand tot de volgende poort te kiezen.
+  stap(dt, s, d, v) {
+    this.sets.forEach(p => p.tik(dt)); if (!this.aan) return;
+    if (!this.nu) { if ((this.wacht -= dt) <= 0) this.volgende(s, v); return; }
+    const q = this.nu, p = q.poort; if (s < p.s) return;
+    const i = d < -BAAN / 2 ? 0 : d > BAAN / 2 ? 2 : 1, g = q.n * q.t, id = `${q.n}x${q.t}`, juist = q.op[i] === g; this.nu = null; p.toon(q.op.indexOf(g), g); this.bij.som(`${q.n} × ${q.t} = ${g}`, juist ? 'juist' : 'fout');
+    if (juist) { const eerste = !q.fout; this.sterren++; if (eerste) { this.meteen++; this.kennis[id] = Math.min(3, (this.kennis[id] || 0) + 1); this.tijd = Math.max(4.6, this.tijd * 0.975); } this.wacht = 0.8; this.bij.ster(this.sterren); this.bij.goed(q, eerste); if (!this.rij.length) { this.aan = false; this.bij.klaar(this.meteen, [...this.lastig.values()]); } }
+    else { q.fout++; this.kennis[id] = 0; this.lastig.set(id, `${q.n} × ${q.t} = ${g}`); this.tijd = Math.min(9, this.tijd + 0.6); this.wacht = 2.1; this.rij.splice(Math.min(2, this.rij.length), 0, q); this.bij.fout(q); }
+  }
+}

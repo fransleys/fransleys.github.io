@@ -13,7 +13,7 @@ export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70
 // Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
 export const STARTERS = ['ridder', 'ninja', 'astronaut'];
 const KEY = 'unicorn-stars-v1';
-const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, level: 1, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog' });
+const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, level: 1, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
 export const state = start();
 // Voortgang van voor de sloten: namen, punten, level en tekeningen blijven, unicorn en ruiter kies je opnieuw.
 function bijwerken() {
@@ -64,14 +64,16 @@ export function upgrade() {
   if (state.level >= MAX_LEVEL || state.punten < k) return false;
   state.punten -= k; state.level++; save(); return true;
 }
+function spelKlaar(p) { state.punten += p; state.gespeeld++; state.inBox++; if (state.inBox >= 5) { state.inBox -= 5; state.boxen++; } }
+// Rekentafels tellen even goed mee als een race: 14 punten, 1 extra per som die meteen juist was, en 6 extra voor alles juist.
+export function tafelsKlaar(meteen, sommen, tijd) { const p = 14 + meteen + (meteen === sommen ? 6 : 0); state.tafels.tijd = tijd; spelKlaar(p); save(); return p; }
 // Na elke race: punten erbij. Na 5 spelletjes ligt er een box klaar.
 export function raceKlaar(plaats, kristallen) {
   const p = [30, 22, 16, 12][plaats - 1] + Math.floor(kristallen / 12);
-  state.punten += p; state.gespeeld++; state.inBox++;
+  spelKlaar(p);
   if (plaats === 1) state.zeges++;
   // De tegenstanders passen zich aan: iets sneller na winst, iets trager na een 3e of 4e plaats.
   state.druk = Math.max(-0.1, Math.min(0.06, state.druk + [0.01, 0, -0.015, -0.025][plaats - 1]));
-  if (state.inBox >= 5) { state.inBox -= 5; state.boxen++; }
   save(); return p;
 }
 // Box 1: altijd een ruiter. Een nieuwe unicorn is zeldzaam, maar de tweede zit ten laatste in box 3 en de derde in box 8. Licht komt eerst.
