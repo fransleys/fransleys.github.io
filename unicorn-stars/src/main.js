@@ -6,6 +6,7 @@ import { maakRenderer, opVoortgang } from './laden.js';
 import { Rekenspel, TAFELS, voortgang } from './tafels.js';
 import { Letterspel, SPELERS } from './letters.js';
 import { Plein } from './plein.js';
+import { Voetbal } from './voetbal.js';
 import * as A from './audio.js';
 import * as G from './save.js';
 import { BaanTekenaar, metHeuvels, mini } from './baan.js';
@@ -53,9 +54,9 @@ function laadBaan() {
 // ---------- schermen ----------
 function show(id) { for (const e of document.querySelectorAll('.scherm')) e.classList.toggle('aan', e.id === id); $('hud').classList.toggle('aan', id === 'hud'); }
 // Naar het plein. van: de poort waar je uit komt, 'zelfde' om te blijven staan, of niets voor het begin.
-let plein = null, thuis = false, laatste = null;
+let plein = null, thuis = false, laatste = null, voet = null, sleept = null; const opVeld = () => !!voet?.aan;
 function menu(van = laatste) {
-  paused = false; zetTafel(false); if (me.power || W.cm) resetWorld(); A.playMusic(liedje()); A.hooves(0, 1); Object.assign(me, RUST, { y: 0, v: 0, yaw: 0, vy: 0, power: 0 }); me.u.cheer = 0; me.aura.visible = false; foes.forEach(f => { f.u.root.visible = false; });
+  paused = false; stopVoetbal(); zetTafel(false); if (me.power || W.cm) resetWorld(); A.playMusic(liedje()); A.hooves(0, 1); Object.assign(me, RUST, { y: 0, v: 0, yaw: 0, vy: 0, power: 0 }); me.u.cheer = 0; me.aura.visible = false; foes.forEach(f => { f.u.root.visible = false; });
   thuis = true; document.body.classList.add('thuis'); W.toon(false); W.sfeer(true); W.licht.visible = false; shake = 0; losStuur(); $('ziel').textContent = duo(); $('melding').textContent = '';
   if (!(S.gekozen && S.naam && S.ruiter && S.ruiterNaam)) { plein.open('zelfde'); kies(); return; }
   mode = 'plein'; plein.open(van); drawMenu(); show('hud'); if (van === null) { hint(`Hallo ${S.ruiterNaam}! ${S.naam} staat in de stal.`, 9); if (!S.gekeken) setTimeout(() => { if (mode === 'plein' && !S.gekeken) hint('Sleep over het beeld om rond te kijken.', 7); }, 9500); } else if (S.boxen && van !== 'zelfde') hint('Er staat een box klaar op het plein!', 6); else if (van !== 'zelfde') hint('', 0);
@@ -64,7 +65,7 @@ const flits = fn => { mode = 'wacht'; $('flits').classList.add('aan'); setTimeou
 let hintT = 0; function hint(t, sec = 5) { $('raad').textContent = t; $('papa').classList.toggle('aan', !!t); clearTimeout(hintT); if (sec) hintT = setTimeout(() => $('papa').classList.remove('aan'), sec * 1000); }
 const roep = {
   poort(id) {
-    if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; spelers(); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'parcours') { laatste = id; banen(); }
+    if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; spelers(); } else if (id === 'voetbal') { laatste = id; flits(startVoetbal); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'parcours') { laatste = id; banen(); }
     else if (id === 'kist') openKist(); else if (id === 'verf') { drawSkins($('skins')); mode = 'menu'; camP.set(0, 0, 0); me.u.setRider(S.ruiter); show('verf'); }
     else if (id === 'bron' && G.upgrade()) { A.play('level', 0.8); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.5; v3.set(plein.p.x, 1, plein.p.z); burst(v3, 60); hint(`Je unicorn is nu level ${S.level}! Sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller.`); drawMenu(); }
   },
@@ -130,6 +131,28 @@ function startLetters() {
   });
   woordNu = null; startRace('letters'); reken.begin({ ...speler(), taal: taalVan(speler()) });
 }
+// ---------- voetbal ----------
+const FORM = { extra: [], tegen: ['De Donders', 'De Bliksems', 'De Kometen', 'De Draken', 'De Stormen'] };
+let roepT = 0; const roepVeld = (t, soort) => { const m = $('kreet'); clearTimeout(roepT); m.className = ''; m.textContent = t; if (!t) return; void m.offsetWidth; m.className = 'aan ' + soort; roepT = setTimeout(() => { m.className = ''; }, soort.startsWith('kort') ? 900 : 2600); };
+function startVoetbal() {
+  voet ||= new Voetbal(scene, W, { geluid: A, roep: roepVeld, stand: (a, b, t, goud) => { $('swij').textContent = a; $('szij').textContent = b; $('sklok').textContent = t; $('stand').classList.toggle('goud', goud); },
+    knoppen: (s, p, heeft) => { if (last.sk !== s) { last.sk = s; $('schiet').dataset.k = s; $('schiettekst').textContent = s; } if (last.pk !== p) { last.pk = p; $('pas').dataset.k = p; $('pastekst').textContent = p; } },
+    meter: (m, c, h, dicht) => { const e = $('meter'), aan = m !== null; if (last.mt !== aan) { last.mt = aan; e.classList.toggle('aan', aan); document.body.classList.toggle('mikken', aan && dicht); if (aan) { e.style.setProperty('--a', c - h); e.style.setProperty('--h', h * 2); } } if (aan) { e.style.setProperty('--m', m.toFixed(3)); e.classList.toggle('juist', Math.abs(m - c) <= h); } }, einde: eindeVoetbal });
+  zetTafel(false); thuis = false; document.body.classList.remove('thuis', 'wei'); document.body.classList.add('voetbal'); plein.weg(); hint('', 0); W.toon(false); W.sfeer(true); W.licht.visible = false; me.aura.visible = false; me.power = 0; losStuur(); sleept = null; for (const k of ['sk', 'pk', 'mt']) delete last[k];
+  while (FORM.extra.length < 2) { const u = new Unicorn('telekinese', 0); scene.add(u.root); FORM.extra.push(u); }
+  const hus = arr => arr.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), rs = hus(G.RUITERS.map(r => r.id).filter(r => r !== S.ruiter)), rt = hus(G.RUITERS.map(r => r.id)), srt = hus(G.UNICORNS.map(k => k.id).filter(k => k !== S.unicorn)), hs = hus(G.SKINS.map(s => s.hue));
+  me.u.setKind(S.unicorn); me.u.u.hue.value = skinHue(S.skin); me.u.setRider(S.ruiter || 'ridder'); FORM.extra.forEach((u, i) => { u.setKind(srt[i]); u.u.hue.value = 0; u.setRider(rs[i]); }); foes.forEach((f, i) => { f.u.setKind(['aarde', 'telekinese', 'licht'][i]); f.u.u.hue.value = i === 0 ? 0 : hs[i]; f.u.setRider(rt[i]); });
+  mode = 'voetbal'; paused = false; voet.begin([me.u, ...FORM.extra, ...foes.map(f => f.u)], { niveau: S.level, druk: S.voetdruk }, [S.naam || 'Wij', hus(FORM.tegen)[0]]); A.hooves(0, 1); A.playMusic('race'); $('hud').classList.toggle('tips', (S.voetbal || 0) < 2); $('melding').textContent = ''; show('hud');
+}
+function stopVoetbal() { document.body.classList.remove('voetbal', 'mikken'); if (voet?.aan) { voet.weg(); me.u.root.visible = true; roepVeld('', ''); } sleept = null; }
+function eindeVoetbal(sp) {
+  const [a, b] = sp.stand, w = a > b, p = G.voetbalKlaar(a, b); S.voetbal = (S.voetbal || 0) + 1; G.save(); mode = 'finish'; show('leeg'); losStuur(); sleept = null; document.body.classList.remove('mikken'); A.play(w ? 'win' : 'level', 0.8); A.juich(w ? 1 : 0.5, 3); if (w) setTimeout(trots, 900); voet.sp.forEach(k => { if (k.p.t === (w ? 0 : 1)) k.u.cheer = 1.6; });
+  setTimeout(() => { if (mode !== 'finish') return; $('uitslag').textContent = `${a} - ${b}`; $('uitslagnaam').textContent = w ? `${S.ruiterNaam || 'Jij'} en ${S.naam} winnen van ${voet.namen[1]}!` : `${voet.namen[1]} winnen deze keer. Goed gespeeld!`; $('lastig').textContent = ''; $('winst').textContent = p; $('winstk').textContent = a; $('winstw').textContent = a === 1 ? 'doelpunt' : 'doelpunten'; $('boxtekst').textContent = S.boxen ? 'Er staat een box klaar op het plein!' : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'} tot je box`; A.playMusic(liedje()); show('einde'); }, 2800);
+}
+function opGras(dt) {
+  time += dt; const K = input.keys, kx = (K.arrowright || K.d ? 1 : 0) - (K.arrowleft || K.q || K.a ? 1 : 0), ky = (K.arrowup || K.z || K.w ? 1 : 0) - (K.arrowdown || K.s ? 1 : 0); let x = kx || input.x, y = ky || input.y; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+  voet.stap(dt, x, y, sleept && sleept.v); const p = voet.camera(dt, cam, setFov); strepen(0, dt); W.particles(dt * (voet.spel.traag < 0.9 ? 0.4 : 1)); const m = voet.spel.mens; A.hooves(Math.hypot(m.vx, m.vz) > 3 && voet.spel.fase === 'spel' ? 0.22 * voet.spel.traag : 0, 0.95); W.sky.position.copy(cam.position); W.sun.target.position.copy(p); W.sun.position.copy(p).add(v1.set(18, 34, 14));
+}
 // ---------- eigen parcours ----------
 const MAX_BANEN = 5; let bt = null, btNr = -1;
 const tegel = (naam, pts, items, nr) => {
@@ -183,15 +206,15 @@ function ui() {
   tap('hernoem', kies); tap('verfklaar', () => menu('zelfde')); tap('doe', () => { if (mode === 'plein' && plein.doe() === 'nee') { $('doe').classList.remove('nee'); void $('doe').offsetWidth; $('doe').classList.add('nee'); } }); tap('fluit', () => mode === 'plein' && plein.roepen()); tap('banenterug', () => menu()); for (const w of ['regenboog', 'wei']) tap('w' + w, () => { if (S.wereld === w) return; S.wereld = w; G.save(); A.play('crystal', 0.5, w === 'wei' ? 0.9 : 1.2); banen(); }); tap('baanweg', () => sluitBaan(false)); tap('baanopnieuw', () => bt.opnieuw()); tap('baanbewaar', () => sluitBaan(true)); tap('baanracen', () => sluitBaan(true, true)); tap('atelier', openAtelier); tap('tekenklaar', () => sluitAtelier(true)); tap('tekenweg', () => sluitAtelier(false));
   tap('gloei', () => { gloeit = !gloeit; me.u.u.gloei.value = gloeit ? 1 : 0; atelier.gewijzigd = true; $('gloei').setAttribute('aria-pressed', gloeit); });
   tap('origineel', () => { atelier.zet(standaard(S.unicorn)); me.u.setTeken(atelier.doeken, gloeit); });
-  tap('nogeens', () => tafel === 'tafels' ? startTafels() : tafel === 'letters' ? startLetters() : startRace()); tap('tafelterug', () => menu()); tap('spelerterug', () => menu()); tap('tafelstart', () => flits(startTafels)); tap('naarmenu', () => flits(menu)); tap('stop', () => flits(menu));
+  tap('nogeens', () => tafel === 'tafels' ? startTafels() : tafel === 'letters' ? startLetters() : opVeld() ? flits(startVoetbal) : startRace()); tap('tafelterug', () => menu()); tap('spelerterug', () => menu()); tap('tafelstart', () => flits(startTafels)); tap('naarmenu', () => flits(menu)); tap('stop', () => flits(menu));
   tap('boxneem', () => { mode = 'plein'; if (buit) { neem(buit.soort, buit.id); if (buit.soort === 'unicorn' && !plein.op) plein.naarStal(); } me.u.setRider(plein.op ? S.ruiter : null); plein.loper.zet(S.ruiter); plein.stap(plein.op, true); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.4; drawMenu(); show('hud'); });
   tap('boxok', () => { mode = 'plein'; drawMenu(); show('hud'); });
   tap('geluid', () => { S.geluid = !S.geluid; G.save(); A.setOn(S.geluid); drawMenu(); }); A.setOn(S.geluid);
   tap('pauze', () => pause(true)); tap('verder', () => pause(false));
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') pause(true); A.pause(document.hidden || paused); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'race' || mode === 'voetbal')) pause(true); A.pause(document.hidden || paused); });
   addEventListener('pointerdown', () => { A.unlock(); }, { passive: true });
 }
-function pause(v) { if (mode !== 'race' && mode !== 'count') return; paused = v; $('pauzescherm').classList.toggle('aan', v); A.pause(v); }
+function pause(v) { if (mode !== 'race' && mode !== 'count' && mode !== 'voetbal') return; paused = v; $('pauzescherm').classList.toggle('aan', v); A.pause(v); }
 
 // ---------- besturing ----------
 let losStuur = () => {};
@@ -200,7 +223,7 @@ function controls() {
   // zodat een gemist 'loslaten' (veeg van de iPad, handpalm, melding) het stuur nooit kan blokkeren.
   const z = $('stuur'), k = $('knop'), ring = $('ring'); let id = null, x0 = 0, y0 = 0;
   const pak = (nr, x, y) => { id = nr; x0 = x; y0 = y; input.x = input.y = 0; k.style.transform = ''; z.classList.add('vast'); ring.style.left = x + 'px'; ring.style.top = y - z.getBoundingClientRect().top + 'px'; };
-  const trek = (x, y) => { if (thuis) { let dx = x - x0, dy = y - y0; const l = Math.hypot(dx, dy); if (l > 58) { dx *= 58 / l; dy *= 58 / l; } input.x = l < 7 ? 0 : dx / 58; input.y = l < 7 ? 0 : -dy / 58; k.style.transform = `translate(${dx}px,${dy}px)`; return; } let d = x - x0; if (Math.abs(d) > 58) { x0 = x - Math.sign(d) * 58; d = Math.sign(d) * 58; ring.style.left = x0 + 'px'; } input.x = Math.abs(d) < 6 ? 0 : d / 58; k.style.transform = `translateX(${d}px)`; };
+  const trek = (x, y) => { if (thuis || opVeld()) { let dx = x - x0, dy = y - y0; const l = Math.hypot(dx, dy); if (l > 58) { dx *= 58 / l; dy *= 58 / l; } input.x = l < 7 ? 0 : dx / 58; input.y = l < 7 ? 0 : -dy / 58; k.style.transform = `translate(${dx}px,${dy}px)`; return; } let d = x - x0; if (Math.abs(d) > 58) { x0 = x - Math.sign(d) * 58; d = Math.sign(d) * 58; ring.style.left = x0 + 'px'; } input.x = Math.abs(d) < 6 ? 0 : d / 58; k.style.transform = `translateX(${d}px)`; };
   const los = losStuur = () => { id = null; input.x = input.y = 0; z.classList.remove('vast'); k.style.transform = ''; };
   const zoek = e => { for (const t of e.touches) if (t.identifier === id) return t; return null; };
   z.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[e.changedTouches.length - 1]; pak(t.identifier, t.clientX, t.clientY); }, { passive: false });
@@ -210,6 +233,11 @@ function controls() {
   addEventListener('pointermove', e => { if (id === 'muis') { if (e.buttons) trek(e.clientX, e.clientY); else los(); } }); addEventListener('pointerup', () => { if (id === 'muis') los(); });
   addEventListener('blur', los); document.addEventListener('visibilitychange', () => { if (document.hidden) { los(); if (mode === 'race') pause(true); } });
   const hold = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); fn(); }); hold($('spring'), () => thuis ? mode === 'plein' && plein.springen() : jump());
+  // voetbal: schieten door vast te houden en los te laten; slepen met die duim richt mee
+  { const s = $('schiet'); s.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); if (mode !== 'voetbal' || paused) return; sleept = { id: e.pointerId, x: e.clientX, y: e.clientY, v: null }; try { s.setPointerCapture(e.pointerId); } catch { /* mag ontbreken */ } voet.spel.drukSchiet(); });
+    s.addEventListener('pointermove', e => { if (sleept?.id !== e.pointerId) return; const dx = e.clientX - sleept.x, dy = sleept.y - e.clientY; sleept.v = Math.hypot(dx, dy) < 14 ? null : [T.MathUtils.clamp(dx / 85, -1, 1), T.MathUtils.clamp(dy / 85, -1, 1)]; });
+    const los = e => { if (sleept?.id !== e.pointerId) return; if (mode === 'voetbal') voet.spel.losSchiet(); sleept = null; }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(n, los);
+    hold($('pas'), () => { if (mode === 'voetbal' && !paused) voet.spel.drukPas(); }); }
   // kort tikken op iets op het plein: ernaartoe lopen
   // rondkijken: sleep over het beeld naast de knoppen, zoals in Roblox
   const doek = $('c'); let oogId = null, ox = 0, oy = 0; const oogLos = e => { if (e.pointerId === oogId) { oogId = null; kijk.vast = false; } };
@@ -217,8 +245,8 @@ function controls() {
   doek.addEventListener('pointermove', e => { if (e.pointerId !== oogId || !['plein', 'race', 'count', 'finish'].includes(mode) || paused) return; const dx = e.clientX - ox, dy = e.clientY - oy; if (!kijk.vast && Math.hypot(dx, dy) < 9) return; kijk.vast = true; kijk.nu = performance.now(); ox = e.clientX; oy = e.clientY; if (thuis) plein.kijken(-dx * 0.009, dy * 0.006); else { kijk.yaw -= dx * 0.009; kijk.kip = T.MathUtils.clamp(kijk.kip + dy * 0.006, -0.3, 0.95); kijk.t = 0.7; } if (!S.gekeken && (kijk.som += Math.abs(dx)) > 220) { S.gekeken = true; G.save(); } });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) doek.addEventListener(n, oogLos);
   let tik = null; addEventListener('pointerdown', e => { tik = mode === 'plein' && (e.target.id === 'c' || z.contains(e.target)) ? [e.clientX, e.clientY, performance.now()] : null; }, true); addEventListener('pointerup', e => { if (tik && mode === 'plein' && Math.hypot(e.clientX - tik[0], e.clientY - tik[1]) < 12 && performance.now() - tik[2] < 320) plein.tik(e.clientX, e.clientY, cam); tik = null; }, true); hold($('kracht'), power);
-  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key) && mode !== 'menu') e.preventDefault(); if (e.repeat) return; input.keys[e.key.toLowerCase()] = 1; if (thuis) { if (mode === 'plein') { if (e.key === ' ') plein.springen(); if (e.key === 'Enter') { e.preventDefault(); $('doe').click(); } if (e.key.toLowerCase() === 'e') plein.roepen(); } return; } if (e.key === ' ' || e.key === 'ArrowUp') jump(); if (e.key === 'Shift' || e.key.toLowerCase() === 'e') power(); if (e.key === 'Escape') pause(!paused); });
-  addEventListener('keyup', e => { delete input.keys[e.key.toLowerCase()]; }); addEventListener('blur', () => { input.keys = {}; });
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key) && mode !== 'menu') e.preventDefault(); if (e.repeat) return; input.keys[e.key.toLowerCase()] = 1; if (thuis) { if (mode === 'plein') { if (e.key === ' ') plein.springen(); if (e.key === 'Enter') { e.preventDefault(); $('doe').click(); } if (e.key.toLowerCase() === 'e') plein.roepen(); } return; } if (mode === 'voetbal') { if (e.key === 'Escape') pause(!paused); else if (!paused && e.key === ' ') voet.spel.drukSchiet(); else if (!paused && (e.key === 'Enter' || e.key.toLowerCase() === 'e')) voet.spel.drukPas(); return; } if (e.key === ' ' || e.key === 'ArrowUp') jump(); if (e.key === 'Shift' || e.key.toLowerCase() === 'e') power(); if (e.key === 'Escape') pause(!paused); });
+  addEventListener('keyup', e => { delete input.keys[e.key.toLowerCase()]; if (e.key === ' ' && mode === 'voetbal') voet.spel.losSchiet(); }); addEventListener('blur', () => { input.keys = {}; });
   document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
 }
 function jump() { if (mode !== 'race' || paused || me.done || me.y > 0.02) return; me.vy = SPRONG; A.play('jump', 0.5); }
@@ -406,7 +434,7 @@ function hud(force) {
   [me, ...foes].forEach((r, i) => { $('m' + i).style.left = T.MathUtils.clamp((r.s - START) / (LEN * rondes()), 0, 1) * 100 + '%'; });
 }
 function step(dt) {
-  if (paused || !W || mode === 'baan') return; dtNow = dt; if (thuis) { opPlein(dt); return; }
+  if (paused || !W || mode === 'baan') return; dtNow = dt; if (opVeld()) { opGras(dt); return; } if (thuis) { opPlein(dt); return; }
   if (mode === 'count') { cd -= dt; const n = Math.ceil(cd - 0.6); if (n !== count) { count = n; const m = $('melding'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.textContent = n > 0 ? n : 'Galop!'; A.beep(n > 0 ? 520 : 1040, n > 0 ? 0.2 : 0.5); if (n <= 0) { mode = 'race'; raceT = 0; count = 0; me.v = 6; me.boost = 5; foes.forEach(f => { f.v = 5.5; f.boost = 5; }); setTimeout(() => { if ($('melding').textContent === 'Galop!') $('melding').textContent = ''; }, 900); } } }
   if (mode === 'race' || mode === 'finish') { raceT += dt; player(dt); if (!tafel) { foes.forEach(f => foe(f, dt)); contact(dt); } if (mode === 'race') A.hooves(me.y > 0.1 ? 0 : 0.32, T.MathUtils.clamp(0.55 + me.v / 25, 0.6, 1.6)); }
   worldAnim(dt); pose(me, dt); if (mode !== 'menu' && mode !== 'teken' && !tafel) foes.forEach(f => { pose(f, dt); if (mode === 'finish') f.u.root.visible = f.u.root.position.distanceTo(cam.position) > 4.2; });
@@ -414,5 +442,5 @@ function step(dt) {
   me.aura.visible = me.power > 0 && me.u.kind === 'telekinese'; if (me.aura.visible) { me.aura.position.copy(me.u.root.position); at(me.s, f1); me.aura.position.addScaledVector(f1.u, 1.1); me.aura.scale.setScalar(2.1 + Math.sin(time * 8) * 0.08); me.aura.material.uniforms.a.value = Math.min(1, me.power * 2) * 0.9; }
   W.particles(dt); camera(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(me.u.root.position); W.sun.position.copy(me.u.root.position).add(v1.set(18, 34, 14)); if (mode === 'race') hud();
 }
-window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, startTafels, startLetters, get plein() { return plein; }, get thuis() { return thuis; }, kijk, get reken() { return reken; }, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
+window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, startTafels, startLetters, get plein() { return plein; }, get thuis() { return thuis; }, get voet() { return voet; }, startVoetbal, eindeVoetbal, kijk, get reken() { return reken; }, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
 init().catch(e => { console.error(e); window.laadFout('Het laden is mislukt.', e?.message || String(e)); });

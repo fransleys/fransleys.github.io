@@ -30,7 +30,7 @@ export async function buildWorld(scene, renderer) {
   const hemel = new T.HemisphereLight('#dff0ff', '#d9b8ff', 0.55); scene.add(hemel);
 
   // zwevende eilanden, nooit door de baan heen
-  const [isl, cas, rock, boom, huis, rotsG] = await Promise.all([prop('eiland'), prop('kasteel'), prop('rots'), prop('boom'), prop('huis'), glb('models/rots-licht.glb')]), rotsL = { mat: rock.mat, geo: geoOf(rotsG) }; { const b = rotsL.geo.boundingBox, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z); rotsL.geo.scale(1 / w, 1 / w, 1 / w); rotsL.geo.computeBoundingBox(); } huis.voor = 0; boom.mat.envMapIntensity = 0.6;
+  const [isl, cas, rock, boom, huis, rotsG, balG] = await Promise.all([prop('eiland'), prop('kasteel'), prop('rots'), prop('boom'), prop('huis'), glb('models/rots-licht.glb'), glb('models/bal.glb')]), rotsL = { mat: rock.mat, geo: geoOf(rotsG) }; { const b = rotsL.geo.boundingBox, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z); rotsL.geo.scale(1 / w, 1 / w, 1 / w); rotsL.geo.computeBoundingBox(); } huis.voor = 0; boom.mat.envMapIntensity = 0.6;
   const cg = new T.IcosahedronGeometry(1, 2), cm = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#dcd3ff', emissiveIntensity: 0.38 });
   // startboog
   const arch = new T.Group(), cols = ['#ff6b81', '#ffd65c', '#4fcbe0', '#b57bff'];
@@ -63,7 +63,9 @@ export async function buildWorld(scene, renderer) {
   const sterG = new T.ExtrudeGeometry(sterV, { depth: 0.5, bevelEnabled: true, bevelSize: 0.14, bevelThickness: 0.14, bevelSegments: 2 }).rotateY(Math.PI / 2);
   // Alles wat van de vorm van de baan afhangt, wordt hier (opnieuw) gebouwd.
   const burcht = maakKasteel(), wei = maakWei(rnd, { boom, huis, rock: rotsL });
-  W.props = { boom, huis, rots: rotsL, burcht, wei }; W.rnd = rnd;
+  // voetbal uit 'Tiny Treats - Playful Bedroom' van Isa Lousberg (CC0)
+  const bal = { geo: geoOf(balG) }; { let m; balG.scene.traverse(o => { if (o.isMesh) m = o; }); bal.geo.center(); bal.geo.computeBoundingSphere(); const k = 1 / bal.geo.boundingSphere.radius; bal.geo.scale(k, k, k); bal.mat = new T.MeshStandardMaterial({ map: m.material.map, roughness: 0.42, envMapIntensity: 0.8 }); bal.mat.map.anisotropy = 4; }
+  W.props = { boom, huis, rots: rotsL, burcht, wei, bal }; W.rnd = rnd;
   W.sfeer = groen => { sky.material.uniforms.w.value = groen ? 1 : 0; scene.environment = lucht[groen ? 1 : 0]; scene.fog.color.set(groen ? '#c4e2f7' : '#bfe0ff'); scene.fog.near = groen ? 130 : 110; scene.fog.far = groen ? 520 : 380; hemel.groundColor.set(groen ? '#9fc46a' : '#d9b8ff'); };
   W.toon = v => { if (B) B.visible = v; };
   W.bouw = (items, groen) => {

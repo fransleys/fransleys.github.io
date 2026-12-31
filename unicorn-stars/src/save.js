@@ -13,7 +13,7 @@ export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70
 // Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
 export const STARTERS = ['ridder', 'ninja', 'astronaut'];
 const KEY = 'unicorn-stars-v1';
-const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
+const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, voetdruk: -0.4, voetbal: 0, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
 export const state = start();
 // Elke unicorn heeft zijn eigen level. state.level is altijd dat van de unicorn waar je nu mee speelt.
 export const levelVan = id => Math.max(1, Math.min(MAX_LEVEL, state.levels[id] || 1));
@@ -79,6 +79,11 @@ export function upgrade() {
 function spelKlaar(p) { state.punten += p; state.gespeeld++; state.inBox++; if (state.inBox >= 5) { state.inBox -= 5; state.boxen++; } }
 // Rekentafels tellen even goed mee als een race: 14 punten, 1 extra per som die meteen juist was, en 6 extra voor alles juist.
 export function oefenKlaar(meteen, aantal, tijd) { const p = 14 + Math.round(10 * meteen / aantal) + (meteen === aantal ? 6 : 0); if (tijd) state.tafels.tijd = tijd; spelKlaar(p); save(); return p; }
+// Voetbal: winnen telt zoals een eerste plaats, en elk doelpunt geeft 2 punten extra. De tegenstander past zich aan.
+export function voetbalKlaar(voor, tegen) {
+  const p = (voor > tegen ? 26 : 14) + Math.min(5, voor) * 2; spelKlaar(p); if (voor > tegen) state.zeges++;
+  state.voetdruk = Math.max(-1, Math.min(1, state.voetdruk + (voor > tegen ? 0.1 + 0.03 * (voor - tegen) : -0.2 - 0.03 * (tegen - voor)))); save(); return p;
+}
 // Na elke race: punten erbij. Na 5 spelletjes ligt er een box klaar.
 export function raceKlaar(plaats, kristallen) {
   const p = [30, 22, 16, 12][plaats - 1] + Math.floor(kristallen / 12);
