@@ -109,12 +109,21 @@ function ui() {
 function pause(v) { if (mode !== 'race' && mode !== 'count') return; paused = v; $('pauzescherm').classList.toggle('aan', v); A.pause(v); }
 
 // ---------- besturing ----------
+let losStuur = () => {};
 function controls() {
-  const z = $('stuur'), k = $('knop'); let id = null, x0 = 0;
-  const end = e => { if (e.pointerId !== id) return; id = null; input.x = 0; z.classList.remove('vast'); k.style.transform = ''; };
-  z.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; try { z.setPointerCapture(id); } catch { /* */ } x0 = e.clientX; z.classList.add('vast'); $('ring').style.left = e.clientX + 'px'; $('ring').style.top = e.clientY - z.getBoundingClientRect().top + 'px'; });
-  z.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = T.MathUtils.clamp(e.clientX - x0, -58, 58); input.x = Math.abs(d) < 6 ? 0 : d / 58; k.style.transform = `translateX(${d}px)`; });
-  z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end); z.addEventListener('lostpointercapture', end);
+  // Het stuur luistert altijd naar de nieuwste vinger. Bij elke aanraking kijkt het of die vinger er nog is,
+  // zodat een gemist 'loslaten' (veeg van de iPad, handpalm, melding) het stuur nooit kan blokkeren.
+  const z = $('stuur'), k = $('knop'), ring = $('ring'); let id = null, x0 = 0;
+  const pak = (nr, x, y) => { id = nr; x0 = x; input.x = 0; k.style.transform = ''; z.classList.add('vast'); ring.style.left = x + 'px'; ring.style.top = y - z.getBoundingClientRect().top + 'px'; };
+  const trek = x => { let d = x - x0; if (Math.abs(d) > 58) { x0 = x - Math.sign(d) * 58; d = Math.sign(d) * 58; ring.style.left = x0 + 'px'; } input.x = Math.abs(d) < 6 ? 0 : d / 58; k.style.transform = `translateX(${d}px)`; };
+  const los = losStuur = () => { id = null; input.x = 0; z.classList.remove('vast'); k.style.transform = ''; };
+  const zoek = e => { for (const t of e.touches) if (t.identifier === id) return t; return null; };
+  z.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[e.changedTouches.length - 1]; pak(t.identifier, t.clientX, t.clientY); }, { passive: false });
+  addEventListener('touchmove', e => { if (id === null || id === 'muis') return; const t = zoek(e); if (t) trek(t.clientX); else los(); }, { passive: true, capture: true });
+  for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e => { if (id !== null && id !== 'muis' && !zoek(e)) los(); }, { passive: true, capture: true });
+  z.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') pak('muis', e.clientX, e.clientY); });
+  addEventListener('pointermove', e => { if (id === 'muis') { if (e.buttons) trek(e.clientX); else los(); } }); addEventListener('pointerup', () => { if (id === 'muis') los(); });
+  addEventListener('blur', los); document.addEventListener('visibilitychange', () => { if (document.hidden) { los(); if (mode === 'race') pause(true); } });
   const hold = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); fn(); }); hold($('spring'), jump); hold($('kracht'), power);
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key) && mode !== 'menu') e.preventDefault(); if (e.repeat) return; input.keys[e.key.toLowerCase()] = 1; if (e.key === ' ' || e.key === 'ArrowUp') jump(); if (e.key === 'Shift' || e.key.toLowerCase() === 'e') power(); if (e.key === 'Escape') pause(!paused); });
   addEventListener('keyup', e => { delete input.keys[e.key.toLowerCase()]; }); addEventListener('blur', () => { input.keys = {}; });
@@ -128,7 +137,7 @@ function burst(p, n, cols = BOW) { v1.copy(p); v1.y += 1; for (let i = 0; i < n;
 // ---------- race ----------
 function resetWorld() { for (const c of W.crystals) { c.on = true; c.dd = c.d; c.yy = c.y; c.x = 0; c.back = 0; } for (const f of W.fences) { f.hit = 0; f.lift = 0; } for (const r of W.rocks) { r.lift = 0; r.cool = 0; } if (me) { bridge.length = 0; me.power = 0; me.base = 0; brug(0); } worldAnim(0); }
 function startRace() {
-  resetWorld(); mode = 'count'; paused = false; cd = 3.6; count = 4; Object.assign(me, { s: START - 5, d: -1.1, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, crystals: 0, energy: 0, power: 0, ...RUST }); me.u.cheer = 0; input.x = 0; bridge.length = 0; $('kracht').classList.toggle('aarde', me.u.kind === 'aarde'); $('krachttip').textContent = `${me.u.kind === 'aarde' ? 'Aardekracht' : 'Telekinese'} als de ring vol is`;
+  resetWorld(); mode = 'count'; paused = false; cd = 3.6; count = 4; Object.assign(me, { s: START - 5, d: -1.1, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, crystals: 0, energy: 0, power: 0, ...RUST }); me.u.cheer = 0; losStuur(); bridge.length = 0; $('kracht').classList.toggle('aarde', me.u.kind === 'aarde'); $('krachttip').textContent = `${me.u.kind === 'aarde' ? 'Aardekracht' : 'Telekinese'} als de ring vol is`;
   // Tegenstanders rijden rond met wat de speler nog niet heeft: zo ziet hij het al in actie.
   const hues = G.SKINS.filter(s => s.id !== S.skin).map(s => [s.hue, Math.random() + S.skins.includes(s.id)]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
   const rs = G.RUITERS.map(k => k.id).filter(k => k !== S.ruiter).sort(() => Math.random() - 0.5);
@@ -213,7 +222,7 @@ function foe(f, dt) {
 }
 function order() { return [me, ...foes].sort((a, b) => (a.done || 99) - (b.done || 99) || b.s - a.s); }
 function finish() {
-  me.done = ++count; const plaats = me.done, p = G.raceKlaar(plaats, me.crystals); mode = 'finish'; show('leeg'); input.x = 0; me.power = 0; me.energy = 0; A.play('win', 0.9); A.hooves(0, 1); if (plaats <= 3) me.u.cheer = 1; for (let i = 0; i < 3; i++) setTimeout(() => burst(me.u.root.position, 40), i * 350);
+  me.done = ++count; const plaats = me.done, p = G.raceKlaar(plaats, me.crystals); mode = 'finish'; show('leeg'); losStuur(); me.power = 0; me.energy = 0; A.play('win', 0.9); A.hooves(0, 1); if (plaats <= 3) me.u.cheer = 1; for (let i = 0; i < 3; i++) setTimeout(() => burst(me.u.root.position, 40), i * 350);
   setTimeout(() => { if (mode !== 'finish') return; $('uitslag').textContent = ['Eerste!', 'Tweede!', 'Derde!', 'Vierde'][plaats - 1]; $('uitslagnaam').textContent = plaats === 1 ? `${S.ruiterNaam || 'Jij'} en ${S.naam} winnen de race` : `${S.ruiterNaam || 'Jij'} en ${S.naam} zijn over de finish`; $('winst').textContent = p; $('winstk').textContent = me.crystals; $('boxtekst').textContent = S.boxen ? 'Er ligt een box klaar in het menu' : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'} tot je box`; A.playMusic('menu'); show('einde'); }, 2600);
 }
 function worldAnim(dt) {
