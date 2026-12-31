@@ -101,13 +101,13 @@ export class BaanTekenaar {
     for (const n of ['touchend', 'touchcancel']) this.c.addEventListener(n, e => { if (vinger !== null && ![...e.touches].some(q => q.identifier === vinger)) op(); });
     this.c.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') neer('muis', e); }); addEventListener('pointermove', e => { if (vinger === 'muis') beweeg(e); }); addEventListener('pointerup', () => { if (vinger === 'muis') op(); });
     for (const [k, naam] of GEREED) { const b = document.createElement('button'), i = document.createElement('canvas'), t = document.createElement('span'); b.type = 'button'; b.dataset.k = k; i.width = i.height = 88; icoon(i.getContext('2d'), k, 44, 44, 40); t.textContent = naam; b.append(i, t); b.onclick = () => { this.gereed = k; this.knoppen(); this.zeg(`Tik op de baan om een ${naam.toLowerCase()} te zetten.`); this.geluid(); }; $('stukken').append(b); }
-    addEventListener('resize', () => { if (this.open_) this.maat(); });
+    new ResizeObserver(() => { if (this.open_) this.maat(); }).observe(this.c.parentElement);
   }
   zeg(t) { this.$('baantip').textContent = t; }
   open(b) { this.open_ = true; this.pts = b ? b.pts : null; this.items = b ? b.items.map(q => ({ ...q })) : []; this.ruw = null; this.lijn = this.pts && bovenaan(this.pts); this.maat(); this.zeg(this.pts ? 'Kies een stuk en tik op de baan. Tik op een stuk om het weg te halen.' : 'Teken met je vinger een groot rondje.'); this.knoppen(); }
   sluit() { this.open_ = false; }
   opnieuw() { this.pts = this.ruw = null; this.items = []; this.zeg('Teken met je vinger een groot rondje.'); this.knoppen(); this.teken(); }
-  maat() { const r = this.c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (!r.width) return; this.c.width = r.width * d; this.c.height = r.height * d; this.d = d; this.w = r.width; this.h = r.height; if (this.lijn) this.v = inbeeld(this.lijn, this.w, this.h, 46); this.teken(); }
+  maat() { const r = this.c.parentElement.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (!r.width || !r.height) return; if (r.width !== this.w || r.height !== this.h) { this.c.width = r.width * d; this.c.height = r.height * d; this.d = d; this.w = r.width; this.h = r.height; } if (this.lijn) this.v = inbeeld(this.lijn, this.w, this.h, 46); this.teken(); }
   maak() {
     const p = maakPlan(this.ruw, this.w); this.ruw = null;
     if (!p) { this.zeg('Dat is te klein. Teken een groter rondje.'); this.teken(); return; } if (p.fout) { this.zeg('Je baan gaat te vaak over zichzelf. Probeer het iets eenvoudiger.'); this.teken(); return; }
