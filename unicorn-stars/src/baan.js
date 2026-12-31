@@ -26,9 +26,10 @@ export function maakPlan(ruw, breedte, groter = 1) {
   return p.filter((_, i) => i % 4 === 0).map((q, i) => [+q[0].toFixed(1), +h[i * 4].toFixed(1), +q[1].toFixed(1)]);
 }
 // Hoogte: grote heuvels, en waar de baan zichzelf kruist gaat het latere stuk erover. Geeft null als dat niet lukt.
+const glad3 = x => x * x * (3 - 2 * x);
 function hoogtes(p, L) {
   const n = Math.max(2, Math.round(L / 210)), par = [];
-  let h = p.map((_, i) => { const a = i / M * 2 * Math.PI; return 9 * (1 - Math.cos(a)) + 6.5 * (1 - Math.cos(a * n)); });
+  let h = p.map((_, i) => { const a = i / M * 2 * Math.PI; const s = i / M * L, vlak = s < 88 ? 0 : s < 170 ? glad3((s - 88) / 82) : s > L - 40 ? glad3((L - s) / 40) : 1; return (9 * (1 - Math.cos(a)) + 6.5 * (1 - Math.cos(a * n))) * vlak; });
   for (let i = 0; i < M; i++) for (let j = i + 1; j < M; j++) { const bo = Math.min(j - i, M - j + i) / M * L; if (bo > 34 && Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]) < 14.5) par.push([i, j]); }
   for (let r = 0; r < 420 && par.length; r++) { let ok = true; const dh = new Float64Array(M); for (const [i, j] of par) { const t = HOOG - (h[j] - h[i]); if (t > 0) { if (t > 0.6) ok = false; dh[i] = Math.min(dh[i], -t / 2); dh[j] = Math.max(dh[j], t / 2); } } for (let i = 0; i < M; i++) h[i] += dh[i] * 0.7; for (let q = 0; q < 5; q++) h = h.map((v, i) => v + ((h[mod(i - 1, M)] + h[mod(i + 1, M)]) / 2 - v) * 0.6); if (ok && r > 40) break; }
   let steil = 0, krap = 99; for (let i = 0; i < M; i++) steil = Math.max(steil, Math.abs(h[mod(i + 1, M)] - h[i]) / (L / M)); for (const [i, j] of par) if (Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]) < 11.5) krap = Math.min(krap, Math.abs(h[j] - h[i]));
@@ -37,8 +38,8 @@ function hoogtes(p, L) {
 }
 // Een parcours van voor de achtbaanversie krijgt dezelfde vorm, maar met heuvels.
 export function metHeuvels(b) {
-  if (b.hoog) return b; const l = bovenaan(b.pts, M).map(q => [q[0], q[1]]), h = hoogtes(l, lengte(l));
-  return { ...b, hoog: 1, pts: h ? l.filter((_, i) => i % 4 === 0).map((q, i) => [+q[0].toFixed(1), +h[i * 4].toFixed(1), +q[1].toFixed(1)]) : b.pts };
+  if (b.hoog >= 2) return b; const l = bovenaan(b.pts, M).map(q => [q[0], q[1]]), h = hoogtes(l, lengte(l));
+  return { ...b, hoog: 2, pts: h ? l.filter((_, i) => i % 4 === 0).map((q, i) => [+q[0].toFixed(1), +h[i * 4].toFixed(1), +q[1].toFixed(1)]) : b.pts };
 }
 // Lijn in bovenaanzicht: 300 punten [x, z, y]
 export function bovenaan(pts, n = 300) { const c = kromme(pts), uit = []; for (let i = 0; i < n; i++) { const q = c.getPointAt(i / n); uit.push([q.x, q.z, q.y]); } uit.L = c.getLength(); return uit; }

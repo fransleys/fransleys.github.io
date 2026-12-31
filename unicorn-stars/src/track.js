@@ -8,7 +8,7 @@ export let gaten = [];                       // stukken zonder wegdek
 let gat = [];
 export const inGat = s => { s = ((s % LEN) + LEN) % LEN; return gaten.some(g => s > g[0] && s < g[1]); };
 export let zones = [];                       // stukken met een stunt: { k, a, b } in meters langs de baan
-let pos = [], tan = [], up = [], right = [], kr = [], paren = [];
+let pos = [], tan = [], up = [], right = [], kr = [], paren = [], stunt = [];
 const Y = new T.Vector3(0, 1, 0), glad = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
 // Looping: de hoek loopt van 0 tot 360 graden, onderaan flauw en bovenaan krap, zoals een echte achtbaan.
 const LOOP = 112, BREED = 17, LUS = []; { let x = 0, y = 0; const n = 160; for (let i = 0; i <= n; i++) { const a = i / n, h = Math.PI * 2 * a - 0.85 * Math.sin(Math.PI * 2 * a); LUS.push([x, y, h]); x += Math.cos(h) * LOOP / n; y += Math.sin(h) * LOOP / n; } }
@@ -49,6 +49,7 @@ export function zetBaan(plan) {
   for (let i = 0, k = 0; i < N; i++) { const d = i / N * LEN; while (cum[k + 1] < d) k++; const a = pad[k], b = pad[(k + 1) % pad.length], f = (d - cum[k]) / Math.max(1e-6, cum[k + 1] - cum[k]); pos.push(a.p.clone().lerp(b.p, f)); ref.push(a.u.clone().lerp(b.u, f).normalize()); zone.push(a.z); gat.push(!!a.gat); }
   for (let k = 0; k < pad.length; k++) { if (!pad[k].z) paren.push([pad[k].s, cum[k]]); const w = pad[k - 1]?.z || ''; if (pad[k].z && !w) zones.push({ k: pad[k].z, a: cum[k], b: cum[k] }); if (pad[k].z) zones[zones.length - 1].b = cum[k]; if (pad[k].gat) { if (!pad[k - 1].gat) gaten.push([cum[k], cum[k]]); gaten[gaten.length - 1][1] = cum[k]; } }
   for (let i = 0; i < N; i++) tan.push(pos[(i + 1) % N].clone().sub(pos[(i + N - 1) % N]).normalize());
+  stunt = zone.map(Boolean);
   const raw = tan.map((t, i) => { if (zone[i]) return 0; const a = tan[(i + N - 6) % N], b = tan[(i + 6) % N]; return a.x * b.z - a.z * b.x; });
   for (let i = 0; i < N; i++) {
     let m = 0; for (let k = -14; k <= 14; k++) m += raw[(i + k + N) % N]; m /= 29;
@@ -58,6 +59,16 @@ export function zetBaan(plan) {
   for (let ronde = 0; ronde < 6; ronde++) { const o = right.map(r => r.clone()); for (let i = 0; i < N; i++) right[i].add(o[(i + 1) % N]).add(o[(i + N - 1) % N]).addScaledVector(tan[i], -right[i].dot(tan[i])).normalize(); }
   for (let i = 0; i < N; i++) up.push(new T.Vector3().crossVectors(right[i], tan[i]).normalize());
   for (let i = 0; i < N; i++) kr.push(right[(i + 1) % N].clone().sub(right[(i + N - 1) % N]).dot(tan[i]) / (2 * LEN / N));
+  zoekKasteel();
+}
+// De kasteelschool staat vlak na de start, als de baan daar recht genoeg is en er niets anders doorheen loopt.
+export let kasteel = null;
+function zoekKasteel() {
+  kasteel = null; const a = 25, b = 73, A = frame(), B = frame(), C = frame(); if (zones.some(z => z.a < b + 8 && z.k !== 'kasteel')) return; at(a, A); at(b, B); const r = B.p.clone().sub(A.p), l = Math.hypot(r.x, r.z), tx = r.x / l, tz = r.z / l; let mn = 1e9, wm = 0;
+  for (let s = a - 4; s <= b + 4; s += 2) { at(s, C); const w = -(C.p.x - A.p.x) * tz + (C.p.z - A.p.z) * tx; wm = Math.max(wm, Math.abs(w)); mn = Math.min(mn, C.p.y); if (Math.abs(C.p.y - A.p.y) > 4.5 || C.u.y < 0.93) return; }
+  if (wm > 4.6 || l < 44) return; const p = new T.Vector3((A.p.x + B.p.x) / 2, mn, (A.p.z + B.p.z) / 2);
+  for (let s = b + 14; s < LEN + a - 14; s += 3) { at(s, C); const dx = C.p.x - p.x, dz = C.p.z - p.z, u = Math.abs(dx * tx + dz * tz), v = Math.abs(-dx * tz + dz * tx); if (u < 34 && v < 36) return; }
+  kasteel = { p, hoek: -Math.atan2(tz, tx), tx, tz, a, b }; zones.unshift({ k: 'kasteel', a, b });
 }
 export const inZone = (s, voor = 0, na = 0) => { s = ((s % LEN) + LEN) % LEN; return zones.find(z => s > z.a - voor && s < z.b + na) || null; };
 // van plek op het getekende plan (0 tot 1) naar meters op de echte baan
@@ -76,11 +87,11 @@ export function place(obj, s, d, y = 0, yaw = 0, roll = 0) {
 }
 const RAINBOW = ['#ff4d6d', '#ff8a3d', '#ffc933', '#4fcf6b', '#22b8dc', '#4a6cff', '#9b55ff'];
 export const roadTime = { value: 0 };
-export function buildTrack() {
-  const g = new T.Group(), v = [], n = [], rt = [], ru = [], ix = [], q = new T.Vector3(), K = 7;
-  for (let i = 0; i <= N; i++) { const k = i % N; for (let c = 0; c <= K; c++) { const u = c / K; q.copy(pos[k]).addScaledVector(right[k], (u * 2 - 1) * HALF); v.push(q.x, q.y, q.z); n.push(up[k].x, up[k].y, up[k].z); rt.push(right[k].x, right[k].y, right[k].z); ru.push(u, i / N * LEN); } }
+export function buildTrack(wei) {
+  const g = new T.Group(), v = [], n = [], rt = [], ru = [], rz = [], ix = [], q = new T.Vector3(), K = 7;
+  for (let i = 0; i <= N; i++) { const k = i % N; for (let c = 0; c <= K; c++) { const u = c / K; q.copy(pos[k]).addScaledVector(right[k], (u * 2 - 1) * HALF); v.push(q.x, q.y, q.z); n.push(up[k].x, up[k].y, up[k].z); rt.push(right[k].x, right[k].y, right[k].z); ru.push(u, i / N * LEN); rz.push(stunt[k] ? 1 : 0); } }
   for (let i = 0; i < N; i++) if (!gat[i]) for (let c = 0; c < K; c++) { const o = i * (K + 1) + c; ix.push(o, o + 1, o + K + 1, o + 1, o + K + 2, o + K + 1); }
-  const geo = new T.BufferGeometry(), F3 = (a, k) => new T.Float32BufferAttribute(a, k); geo.setAttribute('position', F3(v, 3)); geo.setAttribute('normal', F3(n, 3)); geo.setAttribute('rt', F3(rt, 3)); geo.setAttribute('ru', F3(ru, 2)); geo.setIndex(ix);
+  const geo = new T.BufferGeometry(), F3 = (a, k) => new T.Float32BufferAttribute(a, k); geo.setAttribute('position', F3(v, 3)); geo.setAttribute('normal', F3(n, 3)); geo.setAttribute('rt', F3(rt, 3)); geo.setAttribute('ru', F3(ru, 2)); geo.setAttribute('rz', F3(rz, 1)); geo.setIndex(ix);
   // Zeven glazen banen: elke baan is licht bol, spiegelt de lucht, glittert en laat lichtpulsen voorbijkomen.
   const mat = new T.MeshStandardMaterial({ roughness: 0.16, metalness: 0, envMapIntensity: 1.5, side: T.DoubleSide });
   mat.onBeforeCompile = s => {
@@ -105,9 +116,27 @@ export function buildTrack() {
         float st = max(0., 1. - (abs(o.x) + abs(o.y)) * 3.2) + .5 * max(0., 1. - abs(o.x) * 9.) * max(0., 1. - abs(o.y) * 2.4) + .5 * max(0., 1. - abs(o.y) * 9.) * max(0., 1. - abs(o.x) * 2.4);
         totalEmissiveRadiance += rCol * (.10 + .9 * puls * mid) + vec3(1.) * (puls * mid * .22 + step(.86, z) * tw * st * 1.1 * rFar + rSeam * .12); }`);
   };
+  // Groene wereld: een zandpad met hoefafdrukken en gras langs de rand, en houten planken op de stunts.
+  if (wei) {
+    mat.roughness = 0.9; mat.envMapIntensity = 0.5;
+    mat.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 ru; attribute float rz; varying vec2 vR; varying float vZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = ru; vZ = rz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec2 vR; varying float vZ; float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 p = vec2((vR.x - .5) * 10., vR.y); float ver = 1. - smoothstep(.03, .25, fwidth(vR.y));
+          vec3 zand = mix(vec3(.80, .60, .36), vec3(.90, .73, .47), vn(p * .35)); zand *= .93 + .14 * vn(p * 2.2) * ver + .10 * (vn(p * 9.) - .5) * ver;
+          for (int i = 0; i < 2; i++) { float o = i == 0 ? -1.5 : 1.5; zand *= 1. - .13 * smoothstep(.75, .15, abs(p.x - o + .35 * (vn(vec2(vR.y * .12, o)) - .5))); }
+          vec2 c = vec2(p.x * 1.1, p.y * .8), id = floor(c), f = fract(c) - .5; float z = h21(id); f -= vec2(h21(id + 3.) - .5, z - .5) * .5; zand *= 1. - .16 * step(.72, z) * smoothstep(.05, .0, abs(length(f * vec2(1., .8)) - .16)) * step(f.y, .08) * ver;
+          float rand = abs(p.x) + 1.1 * (vn(vec2(vR.y * .9, sign(p.x) * 7.)) - .5) + .5 * (vn(p * 3.) - .5); vec3 gras = mix(vec3(.24, .50, .13), vec3(.42, .68, .22), vn(p * 1.6)); zand = mix(zand, gras, smoothstep(3.95, 4.45, rand));
+          float b = vR.y / 1.15, pl = floor(b), pf = fract(b); vec3 hout = mix(vec3(.60, .36, .17), vec3(.78, .52, .27), h21(vec2(pl, 3.))); hout *= .9 + .2 * vn(vec2(p.x * 1.2 + pl * 9., pf * 9. + pl)) * ver; hout *= mix(1., smoothstep(0., .07, min(pf, 1. - pf)) * .5 + .5, ver); hout *= 1. - .5 * ver * smoothstep(.09, .04, length(vec2(abs(p.x) - 4.4, (pf - .5) * 1.15)));
+          diffuseColor.rgb = mix(zand, hout, step(.5, vZ)); }`);
+    };
+  }
   const road = new T.Mesh(geo, mat); road.receiveShadow = true; g.add(road);
   // randen en onderkant
-  const edge = new T.MeshStandardMaterial({ color: '#fff6ff', roughness: 0.25, emissive: '#c9a6ff', emissiveIntensity: 0.18 });
+  const edge = wei ? new T.MeshStandardMaterial({ color: '#b07a45', roughness: 0.85, envMapIntensity: 0.6 }) : new T.MeshStandardMaterial({ color: '#fff6ff', roughness: 0.25, emissive: '#c9a6ff', emissiveIntensity: 0.18 });
   const prof = side => {
     const pts = [[HALF - 0.05, 0], [HALF + 0.05, 0.42], [HALF + 0.55, 0.42], [HALF + 0.65, -0.55], [0, -1.15]], vv = [], ii = [], m = pts.length;
     for (let i = 0; i <= N; i++) for (const [x, y] of pts) { const k = i % N; q.copy(pos[k]).addScaledVector(right[k], side * x).addScaledVector(up[k], y); vv.push(q.x, q.y, q.z); }
