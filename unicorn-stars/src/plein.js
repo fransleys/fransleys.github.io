@@ -93,7 +93,7 @@ export class Plein {
   tekst(k) {
     if (k.soort === 'los') return ['Opstappen', '']; if (k.soort === 'dier') return G.openUnicorn(k.id) ? [k.id === S.unicorn ? `Stap op ${S.naam}` : `Kies ${UNI[k.id]}`, ''] : [`${UNI[k.id]} zit in een box`, 'dicht'];
     if (k.soort === 'pop') { const n = G.RUITERS.find(r => r.id === k.id).naam; return G.openRuiter(k.id) ? [`Word ${n}`, ''] : [`${n} zit in een box`, 'dicht']; } if (k.soort === 'kist') { const n = 5 - S.inBox; return S.boxen ? ['Open de box!', ''] : [`Nog ${n} ${n === 1 ? 'spelletje' : 'spelletjes'}`, 'dicht']; }
-    if (k.soort === 'bron') { if (S.level >= G.MAX_LEVEL) return ['Hoogste level!', 'dicht']; const c = G.upgradeKost(S.level); return [S.punten >= c ? `Word level ${S.level + 1} (${c} punten)` : `Level ${S.level + 1}: nog ${c - S.punten} punten`, S.punten >= c ? '' : 'dicht']; }
+    if (k.soort === 'bron') { if (S.level >= G.MAX_LEVEL) return [`${UNI[S.unicorn]}: hoogste level!`, 'dicht']; const c = G.upgradeKost(S.level); return [S.punten >= c ? `${UNI[S.unicorn]} naar level ${S.level + 1} (${c} punten)` : `${UNI[S.unicorn]} level ${S.level + 1}: nog ${c - S.punten} punten`, S.punten >= c ? '' : 'dicht']; }
     if (k.soort === 'verf') return ['Verf je unicorn', '']; return [`${k.p.naam} komt later`, 'dicht'];
   }
   doe() {
@@ -106,10 +106,10 @@ export class Plein {
   }
   // borden, sloten en lantaarns bijwerken met de voortgang
   ververs() {
-    this.dieren.forEach((d, i) => { const open = G.openUnicorn(d.id); d.u.root.visible = d.id !== S.unicorn; d.slot.visible = !open; d.u.u.hue.value = open ? this.hue() : 0; d.u.mat.color.set(open ? '#ffffff' : '#2d2350'); d.u.mat.metalness = open ? 0.45 : 0; d.u.mat.envMapIntensity = 1.9; d.u.u.gloei.value = open ? 1 : 0; this.b.stallen[i].bord.tex.teken(bordje(d.id === S.unicorn && S.naam ? S.naam : UNI[d.id], '', d.id === S.unicorn ? '#0b8f88' : '#3a1a78')); });
+    this.dieren.forEach((d, i) => { const open = G.openUnicorn(d.id); d.u.root.visible = d.id !== S.unicorn; d.slot.visible = !open; d.u.u.hue.value = open ? this.hue() : 0; d.u.mat.color.set(open ? '#ffffff' : '#2d2350'); d.u.mat.metalness = open ? 0.45 : 0; d.u.mat.envMapIntensity = 1.9; d.u.u.gloei.value = open ? 1 : 0; this.b.stallen[i].bord.tex.teken(bordje(d.id === S.unicorn && S.naam ? S.naam : UNI[d.id], open ? `Level ${G.levelVan(d.id)}` : '', d.id === S.unicorn ? '#0b8f88' : '#3a1a78')); });
     this.b.stallen[3].bord.tex.teken(bordje('???', '', '#6b6478')); for (const l of this.poppen) { const open = G.openRuiter(l.id); l.l.root.visible = l.id !== S.ruiter; l.slot.visible = !open; l.l.donker(!open); }
     const n = 5 - S.inBox, vol = S.boxen > 0; this.b.straal.visible = vol; this.b.kistbord.tex.teken(bordje('Box', vol ? (S.boxen > 1 ? `${S.boxen} boxen klaar!` : 'klaar om te openen!') : `nog ${n} ${n === 1 ? 'spelletje' : 'spelletjes'}`, vol ? '#0b8f88' : '#3a1a78')); this.b.lantaarns.forEach((s, i) => { const a = vol || i < S.inBox; s.material.color.set(a ? '#ffd84a' : '#8f86a8'); s.material.emissive.set(a ? '#ffb020' : '#000000'); s.material.emissiveIntensity = 0.8; });
-    this.b.levelbord.tex.teken(bordje(`Level ${S.level}`, 'Sterrenbron')); this.vorig = null;
+    this.b.levelbord.tex.teken(bordje(`Level ${S.level}`, UNI[S.unicorn])); this.vorig = null;
   }
   // rondkijken: de camera draait om de speler, en volgt pas weer vanzelf als je even niet sleept
   kijken(dy, dk) { this.vlucht = 0; this.cam += dy; this.kip = klem((this.kip || 0) + dk, -0.32, 1); this.rust = 1.5; this.sleep = 0.25; }

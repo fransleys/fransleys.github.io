@@ -13,8 +13,18 @@ export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70
 // Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
 export const STARTERS = ['ridder', 'ninja', 'astronaut'];
 const KEY = 'unicorn-stars-v1';
-const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, level: 1, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
+const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
 export const state = start();
+// Elke unicorn heeft zijn eigen level. state.level is altijd dat van de unicorn waar je nu mee speelt.
+export const levelVan = id => Math.max(1, Math.min(MAX_LEVEL, state.levels[id] || 1));
+Object.defineProperty(state, 'level', { get: () => levelVan(state.unicorn), set: l => { state.levels[state.unicorn] = l; }, enumerable: false });
+function laad(oud) {
+  const { level, ...rest } = oud; Object.assign(state, start(), rest); state.levels = { ...rest.levels };
+  bijwerken();
+  // Voortgang van toen het level nog voor alle unicorns samen gold: het gaat naar de telekinese-unicorn, of naar de eerste als je die niet hebt. De andere beginnen op 1.
+  if (!rest.levels && level > 1) state.levels[!state.unicorns.length || state.unicorns.includes('telekinese') ? 'telekinese' : state.unicorns[0]] = level;
+  return !rest.levels;
+}
 // Voortgang van voor de sloten: namen, punten, level en tekeningen blijven, unicorn en ruiter kies je opnieuw.
 function bijwerken() {
   if (state.v >= 2) return;
@@ -27,8 +37,10 @@ export function kiesStart() {
   if (state.gekozen) return;
   state.ruiter ||= STARTERS[0]; state.gekozen = true; state.unicorns = [state.unicorn]; state.ruiters = [state.ruiter];
 }
-try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* geen opslag */ }
-bijwerken();
+try {
+  const tekst = localStorage.getItem(KEY);
+  if (tekst && laad(JSON.parse(tekst))) { localStorage.setItem(KEY + '-reserve', tekst); localStorage.setItem(KEY, JSON.stringify(state)); }
+} catch { /* geen opslag */ }
 let doc = null, busy = false, again = false;
 export function save() {
   state.rev++;
@@ -49,7 +61,7 @@ export async function sync(onChange) {
     if (!db) return;
     const d = db.doc('save/speler'), snap = await d.get();
     if (snap.exists && (snap.data().rev || 0) > state.rev) {
-      Object.assign(state, start(), JSON.parse(JSON.stringify(snap.data()))); bijwerken();
+      laad(JSON.parse(JSON.stringify(snap.data())));
       try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* */ }
       onChange();
     }

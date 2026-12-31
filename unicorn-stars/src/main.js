@@ -66,7 +66,7 @@ const roep = {
   poort(id) {
     if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; spelers(); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'parcours') { laatste = id; banen(); }
     else if (id === 'kist') openKist(); else if (id === 'verf') { drawSkins($('skins')); mode = 'menu'; camP.set(0, 0, 0); me.u.setRider(S.ruiter); show('verf'); }
-    else if (id === 'bron' && G.upgrade()) { A.play('level', 0.8); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.5; v3.set(plein.p.x, 1, plein.p.z); burst(v3, 60); hint(`Level ${S.level}! Sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller.`); drawMenu(); }
+    else if (id === 'bron' && G.upgrade()) { A.play('level', 0.8); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.5; v3.set(plein.p.x, 1, plein.p.z); burst(v3, 60); hint(`Je unicorn is nu level ${S.level}! Sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller.`); drawMenu(); }
   },
   neem, hint, geluid: (n, v, r) => A.play(n, v, r),
   knop(t, soort) { const b = $('doe'); b.textContent = t; b.classList.toggle('aan', !!t); b.classList.toggle('dicht', soort === 'dicht'); },
