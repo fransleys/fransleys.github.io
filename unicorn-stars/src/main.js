@@ -32,12 +32,13 @@ async function init() {
   me = racer(new Unicorn(S.unicorn, skinHue(S.skin)), { me: true, crystals: 0, energy: 0, power: 0, taken: 0 }); scene.add(me.u.root); me.u.setRider(S.ruiter || 'ridder'); teken();
   foes = FOES.map(f => racer(new Unicorn(['aarde', 'telekinese', 'aarde'][FOES.indexOf(f)], 0), { ...f, foe: true })); foes.forEach(f => { f.u.root.visible = false; scene.add(f.u.root); });
   me.aura = new T.Mesh(new T.SphereGeometry(1, 28, 18), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { a: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec3 n,e; void main(){ n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n,e; uniform float a,t; void main(){ float r=pow(1.-abs(dot(n,e)),2.2); gl_FragColor=vec4(mix(vec3(.55,.3,1.),vec3(.4,.95,1.),r),r*a*.8); }' })); me.aura.visible = false; scene.add(me.aura);
-  resize(); addEventListener('resize', resize); controls(); ui();
+  resize(); addEventListener('resize', resize); const later = () => { resize(); setTimeout(resize, 250); setTimeout(resize, 800); }; addEventListener('orientationchange', later); window.visualViewport?.addEventListener('resize', later); controls(); ui();
   G.sync(() => { me.u.setKind(S.unicorn); teken(); me.u.u.hue.value = skinHue(S.skin); if (thuis && mode !== 'teken') menu('zelfde'); });
   plein = new Plein(scene, W, me, () => skinHue(S.skin), roep); menu(null); $('load').classList.add('weg'); let last = performance.now();
   const loop = n => { const dt = Math.min(0.05, (n - last) / 1000); last = n; if (!window.__stop) { step(dt); R.render(scene, cam); quality(dt); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 }
-let dpr = Math.min(devicePixelRatio || 1, 1.75), slow = 0, fast = 0;
+// Een klein scherm heeft minder beeldpunten te vullen en mag dus scherper: tot 2,5 op een telefoon, 1,75 op een iPad.
+let dpr = Math.min(devicePixelRatio || 1, Math.max(1.75, Math.min(2.5, Math.sqrt(2.1e6 / (innerWidth * innerHeight))))), slow = 0;
 function quality(dt) { if (document.hidden || paused) return; if (dt > 0.026) slow += dt; else { slow = Math.max(0, slow - dt * 0.5); } if (slow > 1.6 && dpr > 0.8) { dpr = Math.max(0.8, dpr * 0.85); slow = 0; resize(); } }
 function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(dpr); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (W) W.pts.material.uniforms.h.value = h * dpr * 0.9; }
 
@@ -109,8 +110,10 @@ let gezT = 0; const gezicht = k => { const g = $('gezicht'); g.src = `letters/av
 const LIED = { sam: 'lied-sam', jader: 'lied-jader-mateo', mateo: 'lied-jader-mateo' }; let nuSpeler = '';
 const liedje = () => { const n = S.ruiterNaam.trim().toLowerCase().replace('matteo', 'mateo').split(/[\s&+,]+/); return LIED[nuSpeler || n.find(k => LIED[k])] || 'menu'; };
 let woordNu = null; const speler = () => SPELERS.find(s => s.id === S.speler) || SPELERS[0], trots = () => A.papa('correct', S.speler && !speler().papa ? 5 : 8);
+const taalVan = s => S.taal === '' ? s.taal : +S.taal;
 function spelers() {
-  const l = $('spelerlijst'); l.textContent = ''; for (const s of SPELERS) { const b = document.createElement('button'), i = document.createElement('img'), n = document.createElement('b'), t = document.createElement('small'); b.type = 'button'; b.className = s.id === S.speler ? 'nu' : ''; i.src = `letters/${s.id}.jpg`; i.alt = ''; n.textContent = s.naam; t.textContent = s.moeilijk ? 'Extra uitdaging' : 'Rustig oefenen'; b.append(i, n, t); b.onclick = () => { S.speler = nuSpeler = s.id; G.save(); A.unlock(); A.play('crystal', 0.5, 1.2); flits(startLetters); }; l.append(b); }
+  for (const b of $('taalrij').querySelectorAll('button')) { const nu = b.dataset.taal === String(S.taal); b.className = nu ? 'nu' : ''; b.setAttribute('aria-pressed', nu); b.onclick = () => { S.taal = b.dataset.taal; G.save(); A.play('crystal', 0.4, 1.2); spelers(); }; }
+  const l = $('spelerlijst'); l.textContent = ''; for (const s of SPELERS) { const b = document.createElement('button'), f = document.createElement('span'), v = document.createElement('i'), i = document.createElement('img'), n = document.createElement('b'), t = document.createElement('small'); f.className = 'foto'; v.textContent = ['NL', 'EN', 'ES'][taalVan(s)]; f.append(i, v); b.type = 'button'; b.className = s.id === S.speler ? 'nu' : ''; i.src = `letters/${s.id}.jpg`; i.alt = ''; n.textContent = s.naam; t.textContent = s.moeilijk ? 'Extra uitdaging' : 'Rustig oefenen'; b.append(f, n, t); b.onclick = () => { S.speler = nuSpeler = s.id; G.save(); A.unlock(); A.play('crystal', 0.5, 1.2); flits(startLetters); }; l.append(b); }
   mode = 'paneel'; show('spelers');
 }
 function toonWoord(w, n, soort) {
@@ -125,7 +128,7 @@ function startLetters() {
     af: () => { me.boost = Math.max(me.boost, 8); A.play('level', 0.7); burst(me.u.root.position, 50); A.papa('correct'); gezicht('correct'); },
     klaar: (meteen, woorden) => finish({ meteen, woorden, lastig: [] }),
   });
-  woordNu = null; startRace('letters'); reken.begin(speler());
+  woordNu = null; startRace('letters'); reken.begin({ ...speler(), taal: taalVan(speler()) });
 }
 // ---------- eigen parcours ----------
 const MAX_BANEN = 5; let bt = null, btNr = -1;
