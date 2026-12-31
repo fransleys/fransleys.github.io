@@ -4,7 +4,7 @@ import { loadUnicorn, Unicorn } from './unicorn.js';
 import { buildWorld, START } from './world.js';
 import { maakRenderer, opVoortgang } from './laden.js';
 import { Rekenspel, TAFELS, voortgang } from './tafels.js';
-import { Letterspel } from './letters.js';
+import { Letterspel, SPELERS } from './letters.js';
 import { Plein } from './plein.js';
 import * as A from './audio.js';
 import * as G from './save.js';
@@ -26,7 +26,7 @@ let raceT = 0;                              // seconden sinds de start
 async function init() {
   const cv = $('c');
   opVoortgang((n, t) => { $('laadbalk').style.setProperty('--p', n / t); }); R = maakRenderer(cv); R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 0.92; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
-  scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, 0.1, 900);
+  scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, 0.25, 900);
   try { await Promise.race([document.fonts.load('800 40px "Baloo 2"'), new Promise(r => setTimeout(r, 2500))]); } catch { /* systeemletter */ }
   const [, w] = await Promise.all([loadUnicorn(), buildWorld(scene, R)]); W = w;
   me = racer(new Unicorn(S.unicorn, skinHue(S.skin)), { me: true, crystals: 0, energy: 0, power: 0, taken: 0 }); scene.add(me.u.root); me.u.setRider(S.ruiter || 'ridder'); teken();
@@ -63,7 +63,7 @@ const flits = fn => { mode = 'wacht'; $('flits').classList.add('aan'); setTimeou
 let hintT = 0; function hint(t, sec = 5) { $('raad').textContent = t; $('papa').classList.toggle('aan', !!t); clearTimeout(hintT); if (sec) hintT = setTimeout(() => $('papa').classList.remove('aan'), sec * 1000); }
 const roep = {
   poort(id) {
-    if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; flits(startLetters); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'parcours') { laatste = id; banen(); }
+    if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; spelers(); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'parcours') { laatste = id; banen(); }
     else if (id === 'kist') openKist(); else if (id === 'verf') { drawSkins($('skins')); mode = 'menu'; camP.set(0, 0, 0); me.u.setRider(S.ruiter); show('verf'); }
     else if (id === 'bron' && G.upgrade()) { A.play('level', 0.8); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.5; v3.set(plein.p.x, 1, plein.p.z); burst(v3, 60); hint(`Level ${S.level}! Sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller.`); drawMenu(); }
   },
@@ -105,10 +105,14 @@ function startTafels() {
 }
 // ---------- letters ----------
 let gezT = 0; const gezicht = k => { const g = $('gezicht'); g.src = `letters/avatar-${k}.webp`; g.classList.remove('hop'); void g.offsetWidth; g.classList.add('hop'); clearTimeout(gezT); gezT = setTimeout(() => { g.src = 'letters/avatar-idle.webp'; }, 1900); };
-let woordNu = null;
+let woordNu = null; const speler = () => SPELERS.find(s => s.id === S.speler) || SPELERS[0], trots = () => A.papa('correct', S.speler && !speler().papa ? 5 : 8);
+function spelers() {
+  const l = $('spelerlijst'); l.textContent = ''; for (const s of SPELERS) { const b = document.createElement('button'), i = document.createElement('img'), n = document.createElement('b'), t = document.createElement('small'); b.type = 'button'; b.className = s.id === S.speler ? 'nu' : ''; i.src = `letters/${s.id}.jpg`; i.alt = ''; n.textContent = s.naam; t.textContent = s.moeilijk ? 'Extra uitdaging' : 'Rustig oefenen'; b.append(i, n, t); b.onclick = () => { S.speler = s.id; G.save(); A.unlock(); A.play('crystal', 0.5, 1.2); flits(startLetters); }; l.append(b); }
+  mode = 'paneel'; show('spelers');
+}
 function toonWoord(w, n, soort) {
   if (woordNu !== w) { woordNu = w; $('foto').style.backgroundImage = w.foto ? `url(${w.foto})` : ''; $('foto').textContent = w.emoji || ''; const v = $('vakjes'); v.textContent = ''; let i = 0; for (const d of w.delen) { const r = document.createElement('div'); for (const l of d) { const e = document.createElement('i'); e.style.setProperty('--k', ['#ef5b56', '#f2a71f', '#3fae55', '#2f9ad6', '#8f57d6', '#e0569a'][(l.charCodeAt(0) * 5) % 6]); e.dataset.l = l; r.append(e); i++; } v.append(r); } $('woord').style.setProperty('--n', Math.max(...w.delen.map(d => d.length))); }
-  [...$('vakjes').querySelectorAll('i')].forEach((e, i) => { e.className = i < n ? 'vol' : i === n ? 'nu' : ''; e.textContent = i < n || i === n && soort === 'hulp' ? e.dataset.l : ''; }); $('woord').classList.toggle('af', soort === 'af'); $('woord').classList.remove('nee'); if (soort === 'fout') { void $('woord').offsetWidth; $('woord').classList.add('nee'); }
+  [...$('vakjes').querySelectorAll('i')].forEach((e, i) => { e.className = i < n ? 'vol' : i === n ? 'nu' : ''; e.textContent = i < n || i === n && (soort === 'hulp' || !speler().moeilijk) ? e.dataset.l : ''; }); $('woord').classList.toggle('af', soort === 'af'); $('woord').classList.remove('nee'); if (soort === 'fout') { void $('woord').offsetWidth; $('woord').classList.add('nee'); }
 }
 function startLetters() {
   spellen.letters ||= new Letterspel(scene, {
@@ -118,7 +122,7 @@ function startLetters() {
     af: () => { me.boost = Math.max(me.boost, 8); A.play('level', 0.7); burst(me.u.root.position, 50); A.papa('correct'); gezicht('correct'); },
     klaar: (meteen, woorden) => finish({ meteen, woorden, lastig: [] }),
   });
-  woordNu = null; startRace('letters'); reken.begin();
+  woordNu = null; startRace('letters'); reken.begin(speler());
 }
 // ---------- eigen parcours ----------
 const MAX_BANEN = 5; let bt = null, btNr = -1;
@@ -173,7 +177,7 @@ function ui() {
   tap('hernoem', kies); tap('verfklaar', () => menu('zelfde')); tap('doe', () => { if (mode === 'plein' && plein.doe() === 'nee') { $('doe').classList.remove('nee'); void $('doe').offsetWidth; $('doe').classList.add('nee'); } }); tap('fluit', () => mode === 'plein' && plein.roepen()); tap('banenterug', () => menu()); for (const w of ['regenboog', 'wei']) tap('w' + w, () => { if (S.wereld === w) return; S.wereld = w; G.save(); A.play('crystal', 0.5, w === 'wei' ? 0.9 : 1.2); banen(); }); tap('baanweg', () => sluitBaan(false)); tap('baanopnieuw', () => bt.opnieuw()); tap('baanbewaar', () => sluitBaan(true)); tap('baanracen', () => sluitBaan(true, true)); tap('atelier', openAtelier); tap('tekenklaar', () => sluitAtelier(true)); tap('tekenweg', () => sluitAtelier(false));
   tap('gloei', () => { gloeit = !gloeit; me.u.u.gloei.value = gloeit ? 1 : 0; atelier.gewijzigd = true; $('gloei').setAttribute('aria-pressed', gloeit); });
   tap('origineel', () => { atelier.zet(standaard(S.unicorn)); me.u.setTeken(atelier.doeken, gloeit); });
-  tap('nogeens', () => tafel === 'tafels' ? startTafels() : tafel === 'letters' ? startLetters() : startRace()); tap('tafelterug', () => menu()); tap('tafelstart', () => flits(startTafels)); tap('naarmenu', () => flits(menu)); tap('stop', () => flits(menu));
+  tap('nogeens', () => tafel === 'tafels' ? startTafels() : tafel === 'letters' ? startLetters() : startRace()); tap('tafelterug', () => menu()); tap('spelerterug', () => menu()); tap('tafelstart', () => flits(startTafels)); tap('naarmenu', () => flits(menu)); tap('stop', () => flits(menu));
   tap('boxneem', () => { mode = 'plein'; if (buit) { neem(buit.soort, buit.id); if (buit.soort === 'unicorn' && !plein.op) plein.naarStal(); } me.u.setRider(plein.op ? S.ruiter : null); plein.loper.zet(S.ruiter); plein.stap(plein.op, true); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.4; drawMenu(); show('hud'); });
   tap('boxok', () => { mode = 'plein'; drawMenu(); show('hud'); });
   tap('geluid', () => { S.geluid = !S.geluid; G.save(); A.setOn(S.geluid); drawMenu(); }); A.setOn(S.geluid);
@@ -315,8 +319,8 @@ function foe(f, dt) {
 }
 function order() { return [me, ...foes].sort((a, b) => (a.done || 99) - (b.done || 99) || b.s - a.s); }
 function finish(som) {
-  me.done = ++count; const plaats = me.done, p = som ? G.oefenKlaar(som.meteen, reken.aantal, reken.tijd) : G.raceKlaar(plaats, me.crystals); mode = 'finish'; show('leeg'); losStuur(); me.power = 0; me.energy = 0; A.play('win', 0.9); if (som) setTimeout(() => A.papa('correct', 8), som.woorden ? 1500 : 900); A.hooves(0, 1); if (plaats <= 3) me.u.cheer = 1; for (let i = 0; i < 3; i++) setTimeout(() => burst(me.u.root.position, 40), i * 350);
-  setTimeout(() => { if (mode !== 'finish') return; $('uitslag').textContent = som ? (som.meteen < reken.aantal ? 'Goed gedaan!' : 'Alles juist!') : ['Eerste!', 'Tweede!', 'Derde!', 'Vierde'][plaats - 1]; $('winstw').textContent = som ? 'meteen juist' : 'kristallen'; $('lastig').textContent = som?.lastig.length ? `Nog eens bekijken: ${som.lastig.slice(0, 4).join(', ')}` : som?.woorden ? som.woorden.map(w => w.naam).join(', ') : ''; $('uitslagnaam').textContent = som?.woorden ? `${S.ruiterNaam || 'Jij'} en ${S.naam} hebben ${som.woorden.length} woorden gemaakt` : som ? `${S.ruiterNaam || 'Jij'} en ${S.naam} hebben alle ${reken.aantal} sterren` : plaats === 1 ? `${S.ruiterNaam || 'Jij'} en ${S.naam} winnen de race` : `${S.ruiterNaam || 'Jij'} en ${S.naam} zijn over de finish`; $('winst').textContent = p; $('winstk').textContent = som ? som.meteen : me.crystals; $('boxtekst').textContent = S.boxen ? 'Er staat een box klaar op het plein!' : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'} tot je box`; A.playMusic('menu'); show('einde'); }, 2600);
+  me.done = ++count; const plaats = me.done, p = som ? G.oefenKlaar(som.meteen, reken.aantal, reken.tijd) : G.raceKlaar(plaats, me.crystals); mode = 'finish'; show('leeg'); losStuur(); me.power = 0; me.energy = 0; A.play('win', 0.9); if (som) setTimeout(trots, som.woorden ? 1500 : 900); A.hooves(0, 1); if (plaats <= 3) me.u.cheer = 1; for (let i = 0; i < 3; i++) setTimeout(() => burst(me.u.root.position, 40), i * 350);
+  setTimeout(() => { if (mode !== 'finish') return; $('uitslag').textContent = som ? (som.meteen < reken.aantal ? 'Goed gedaan!' : 'Alles juist!') : ['Eerste!', 'Tweede!', 'Derde!', 'Vierde'][plaats - 1]; $('winstw').textContent = som ? 'meteen juist' : 'kristallen'; $('lastig').textContent = som?.lastig.length ? `Nog eens bekijken: ${som.lastig.slice(0, 4).join(', ')}` : som?.woorden ? som.woorden.map(w => w.naam).join(', ') : ''; $('uitslagnaam').textContent = som?.woorden ? `${speler().naam} en ${S.naam} hebben ${som.woorden.length} woorden gemaakt` : som ? `${S.ruiterNaam || 'Jij'} en ${S.naam} hebben alle ${reken.aantal} sterren` : plaats === 1 ? `${S.ruiterNaam || 'Jij'} en ${S.naam} winnen de race` : `${S.ruiterNaam || 'Jij'} en ${S.naam} zijn over de finish`; $('winst').textContent = p; $('winstk').textContent = som ? som.meteen : me.crystals; $('boxtekst').textContent = S.boxen ? 'Er staat een box klaar op het plein!' : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'} tot je box`; A.playMusic('menu'); show('einde'); }, 2600);
 }
 function worldAnim(dt) {
   if (!W.cm) return;

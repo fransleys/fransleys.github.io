@@ -13,7 +13,7 @@ export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70
 // Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
 export const STARTERS = ['ridder', 'ninja', 'astronaut'];
 const KEY = 'unicorn-stars-v1';
-const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, level: 1, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
+const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, level: 1, gespeeld: 0, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
 export const state = start();
 // Voortgang van voor de sloten: namen, punten, level en tekeningen blijven, unicorn en ruiter kies je opnieuw.
 function bijwerken() {

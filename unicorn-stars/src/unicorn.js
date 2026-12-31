@@ -24,10 +24,17 @@ async function loadRider(n) {
   }
   geo.setAttribute('flap', new T.BufferAttribute(flap, 1)); riders[n] = { geo, raw, map, mr, nm, seat: KRUIS[n] };
 }
+// De bewegingen nakijken: in stap moeten de hoeven op de grond naar achteren gaan, en in galop volgt het rechtervoorbeen het linker met een kleine vertraging.
+function herstel(clips) {
+  for (const c of clips) {
+    if (c.name === 'walk') for (const t of c.tracks) { const n = t.times.length, m = t.getValueSize(), T0 = c.duration, tm = t.times.slice(), v = t.values.slice(); for (let i = 0; i < n; i++) { t.times[i] = T0 - tm[n - 1 - i]; for (let k = 0; k < m; k++) t.values[i * m + k] = v[(n - 1 - i) * m + k]; } }
+    if (c.name === 'gallop') for (const b of ['FU', 'FL', 'FF']) { const l = c.tracks.find(t => t.name === b + 'R.quaternion'), r = c.tracks.find(t => t.name === b + 'L.quaternion'); if (!l || !r) continue; const f = r.createInterpolant(), out = new Float32Array(l.values.length); for (let i = 0; i < l.times.length; i++) { const q = f.evaluate(((l.times[i] - 0.06 * c.duration) % c.duration + c.duration) % c.duration); out[i * 4] = -q[0]; out[i * 4 + 1] = -q[1]; out[i * 4 + 2] = q[2]; out[i * 4 + 3] = q[3]; } l.values = out; }
+  }
+}
 export async function loadUnicorn() {
   await Promise.all([...['telekinese', 'aarde'].map(async k => {
     const b = `models/unicorn-${k}`, [g, map, mr, nm] = await Promise.all([glb(b + '.glb'), tex(b + '-color.jpg', true), tex(b + '-mr.jpg'), tex(b + '-normal.jpg')]);
-    kinds[k] = { g, map, mr, nm }; if (k === 'telekinese') kinds.licht = { ...kinds.licht, g, nm };
+    herstel(g.animations); kinds[k] = { g, map, mr, nm }; if (k === 'telekinese') kinds.licht = { ...kinds.licht, g, nm };
   }), Promise.all([tex('models/unicorn-licht-color.jpg', true), tex('models/unicorn-licht-mr.jpg')]).then(([map, mr]) => { kinds.licht = { ...kinds.licht, map, mr }; }), ...['ridder', 'ninja', 'astronaut', 'piraat'].map(loadRider)]);
 }
 export class Unicorn {
@@ -89,7 +96,7 @@ export class Unicorn {
     this.time = (this.time || 0) + dt; this.fast = (this.fast || 0) + (Math.min(1, speed / 14) - (this.fast || 0)) * Math.min(1, dt * 4);
     const t = { idle: speed < 0.4 ? 1 : 0, walk: speed >= 0.4 && speed < 5 ? 1 : 0, gallop: speed >= 5 ? 1 : 0 };
     for (const n in t) { this.w[n] += (t[n] - this.w[n]) * Math.min(1, dt * 9); this.act[n].setEffectiveWeight(this.w[n]); }
-    this.act.walk.setEffectiveTimeScale(Math.max(0.6, speed / 2)); this.act.gallop.setEffectiveTimeScale(T.MathUtils.clamp(speed / 12.5, 0.7, 1.75) * (1 - air * 0.75));
+    this.act.walk.setEffectiveTimeScale(T.MathUtils.clamp(speed / 1.2, 0.6, 3)); this.act.gallop.setEffectiveTimeScale(T.MathUtils.clamp(speed / 12.5, 0.7, 1.75) * (1 - air * 0.75));
     // De mixer schrijft stilstaande botten niet elk beeld opnieuw: eerst de houding van het steigeren terugdraaien,
     // anders telt die beeld na beeld op en maakt de unicorn een salto.
     if (this.rust) { for (const n in this.rust) this.bones[n].quaternion.copy(this.rust[n]); this.rust = null; }

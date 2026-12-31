@@ -34,7 +34,7 @@ export function maakKasteel() {
       const h = new T.Shape(); h.moveTo(0, -0.6); h.lineTo(PO - 0.3, -0.6); h.lineTo(PO - 0.3, PH + PO - 0.4); h.absarc(PO - 0.3, PH, PO - 0.4, Math.PI / 2, Math.PI, false); h.closePath();
       const g = h.clone(); const r = new T.Path(); r.moveTo(0.55, 0); r.lineTo(PO - 0.8, 0); r.lineTo(PO - 0.8, PH + PO - 1); r.absarc(PO - 0.3, PH, PO - 1, Math.PI / 2 + 0.07, Math.PI - 0.06, false); r.closePath(); h.holes.push(r);
       const ry = k > 0 ? (z > 0 ? -0.42 : 0.42) : (z > 0 ? Math.PI + 0.42 : Math.PI - 0.42), px = k * (HL + 1), pz = z * (PO + 0.5);
-      zet(M.goud, plaat(h, 0.32), px, 0, pz, 0, ry); zet(M.glas, new T.ShapeGeometry(g, 16), px, 0, pz, 0, ry);
+      zet(M.goud, plaat(h, 0.32), px, 0, pz, 0, ry); zet(M.glas, new T.ShapeGeometry(g, 16), px + Math.sin(ry) * 0.16, 0, pz + Math.cos(ry) * 0.16, 0, ry);
       for (const y of [2.6, 5.6, 8.6]) { const c = Math.cos(ry), s = -Math.sin(ry), m = PO / 2; zet(M.goud, new T.BoxGeometry(PO - 0.9, 0.2, 0.3), px + c * m, y, pz + s * m, 0, ry); }
     }
   }
@@ -42,7 +42,7 @@ export function maakKasteel() {
   const wand = new T.Shape(); wand.moveTo(-HL, -1.2); wand.lineTo(HL, -1.2); wand.lineTo(HL, HO); wand.lineTo(-HL, HO); wand.closePath(); const RX = [-17, -8.5, 0, 8.5, 17]; for (const x of RX) wand.holes.push(boog(new T.Path(), 2.5, 2.4, 9.4, x));
   for (const k of [-1, 1]) {
     zet(M.muur, plaat(wand, 1.3), 0, 0, k > 0 ? BR : -BR - 1.3); doos(M.lijst, 0, HO + 0.35, k * (BR + 0.65), LANG + 1, 0.9, 2.3); doos(M.lijst, 0, 1.7, k * (BR + 0.1), LANG - 2, 0.35, 0.5);
-    for (const x of RX) { const l = boog(new T.Shape(), 3, 2.1, 9.4); l.holes.push(boog(new T.Path(), 2.45, 2.4, 9.4)); zet(M.lijst, plaat(l, 1.9), x, 0, k > 0 ? BR - 0.3 : -BR - 1.6); }
+    for (const x of RX) { const l = boog(new T.Shape(), 3, 2.1, 9.4); l.holes.push(boog(new T.Path(), 2.4, 2.55, 9.4)); zet(M.lijst, plaat(l, 1.9), x, 0, k > 0 ? BR - 0.3 : -BR - 1.6); }
     for (const x of [-21.5, -12.75, -4.25, 4.25, 12.75, 21.5]) { zet(M.lijst, new T.CylinderGeometry(0.55, 0.65, HO - 0.6, 12), x, HO / 2 - 0.6, k * (BR - 0.75)); zet(M.goud, new T.CylinderGeometry(0.95, 0.6, 0.8, 12), x, HO - 1.1, k * (BR - 0.75)); }
     // regenboogvaandels tussen de ramen
     [-12.75, -4.25, 4.25, 12.75].forEach((x, i) => { const v = new T.Shape(); v.moveTo(-0.85, 0); v.lineTo(0.85, 0); v.lineTo(0.85, -5.4); v.lineTo(0, -6.3); v.lineTo(-0.85, -5.4); v.closePath(); zet(VAAN[(i * 2 + (k > 0 ? 1 : 0)) % 7], new T.ShapeGeometry(v), x, HO - 2, k * (BR - 1.55), 0, k > 0 ? Math.PI : 0); });

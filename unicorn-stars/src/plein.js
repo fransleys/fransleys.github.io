@@ -11,7 +11,7 @@ export class Plein {
   // roep: { poort(id), neem(soort, id), hint(tekst), knop(tekst | '', soort), stap(op), geluid(naam, volume, toon), vonk(plek, n) }
   constructor(scene, W, me, hue, roep) {
     this.me = me; this.roep = roep; this.hue = hue; this.b = bouwPlein(W.props, W.rnd); this.W = W; scene.add(this.b.groep); this.t = 0;
-    this.p = { x: 0, z: 34, y: 0, vy: 0, yaw: Math.PI, v: 0 }; this.op = false; this.cam = Math.PI; this.paard = { x: 0, z: 0, yaw: 0, v: 0, komt: false }; this.doel = null; this.dicht = null; this.stil = 0; this.camP = new T.Vector3(); this.camL = new T.Vector3(); this.vlucht = 0;
+    this.p = { x: 0, z: 30, y: 0, vy: 0, yaw: Math.PI, v: 0 }; this.op = false; this.cam = Math.PI; this.paard = { x: 0, z: 0, yaw: 0, v: 0, komt: false }; this.doel = null; this.dicht = null; this.stil = 0; this.camP = new T.Vector3(); this.camL = new T.Vector3(); this.vlucht = 0;
     this.loper = new Loper(S.ruiter || 'ridder'); scene.add(this.loper.root);
     this.dieren = G.UNICORNS.map((k, i) => { const u = new Unicorn(k.id, 0), s = this.b.stallen[i]; u.root.position.set(s.x, 0.12, s.z); u.root.rotation.y = s.yaw - Math.PI / 2; this.b.groep.add(u.root); return { id: k.id, u, s }; });
     this.poppen = G.RUITERS.map((k, i) => { const l = new Loper(k.id), s = this.b.voetstuk[i]; l.root.position.set(s.x, s.y, s.z); l.root.rotation.y = s.yaw - Math.PI / 2; this.b.groep.add(l.root); return { id: k.id, l, s }; });
@@ -28,7 +28,7 @@ export class Plein {
   open(vanaf) {
     this.aan = true; this.b.groep.visible = true; this.dicht = null; this.doel = null; this.paard.komt = false; const p = this.p, g = POORTEN.find(k => k.id === vanaf); p.v = p.vy = p.y = 0; this.stil = 0.8;
     if (g) { p.x = g.x * 0.44; p.z = g.z * 0.44; p.yaw = g.yaw + Math.PI; this.stap(true, true); this.cam = p.yaw; this.vlucht = 0; } else if (vanaf) this.stap(this.op, true);
-    else if (!vanaf) { p.x = 0; p.z = 34; p.yaw = this.cam = Math.PI; this.stap(false, true); this.naarStal(); this.vlucht = 3.4; }
+    else if (!vanaf) { p.x = 0; p.z = 30; p.yaw = this.cam = Math.PI; this.stap(false, true); this.naarStal(); this.vlucht = 3.4; }
     this.camP.set(0, 0, 0); this.ververs();
   }
   naarStal() { const s = this.dieren.find(d => d.id === S.unicorn).s; Object.assign(this.paard, { x: s.x, z: s.z, yaw: s.yaw, v: 0, thuis: true }); }
@@ -60,7 +60,7 @@ export class Plein {
       if (l < (this.op ? 1.3 : 0.7)) { if (k.p && !k.p.dicht && !this.fase) this.fase = 1; else { this.doel = null; m = 0; } }
     } else m = 0;
     if (m > 0.12) p.yaw += draai(wil - p.yaw) * Math.min(1, dt * (this.op ? 6 : 13));
-    const top = this.op ? 12.5 : 6.6, w = m > 0.12 ? m * top * (this.op ? 0.55 + 0.45 * Math.max(0, Math.cos(draai(wil - p.yaw))) : 1) : 0; p.v += (w - p.v) * Math.min(1, dt * (this.op ? 3.2 : 9)); if (p.v < 0.05) p.v = 0;
+    const top = this.op ? 12.5 : 4.8, w = m > 0.12 ? m * top * (this.op ? 0.55 + 0.45 * Math.max(0, Math.cos(draai(wil - p.yaw))) : 1) : 0; p.v += (w - p.v) * Math.min(1, dt * (this.op ? 3.2 : 9)); if (p.v < 0.05) p.v = 0;
     const ox = p.x, oz = p.z; p.x += Math.sin(p.yaw) * p.v * dt; p.z += Math.cos(p.yaw) * p.v * dt; if (this._botsen(p, this.op ? 0.95 : 0.5) && this.doel) { const wx = p.x - ox, wz = p.z - oz; if (Math.hypot(wx, wz) < p.v * dt * 0.6 && !(this.vast > 0)) { this.vast = 0.7; this.om = (this.om || 1.25) * (Math.random() < 0.25 ? -1 : 1); } }
     if (p.y > 0 || p.vy > 0) { p.vy -= 23 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) p.vy = 0; }
     // je unicorn komt aangelopen als je roept
@@ -113,7 +113,7 @@ export class Plein {
   }
   // waar de camera staat: achter de speler, en nooit in een gebouw
   camera(dt, cam, setFov) {
-    const p = this.p, v = p.v / (this.op ? 12.5 : 6.6), af = draai(p.yaw - this.cam); if (v > 0.05) this.cam += af * Math.min(1, dt * (Math.abs(af) < 2.4 ? 1.7 : 0.35) * v * (this.doel ? 1.5 : 1));
+    const p = this.p, v = p.v / (this.op ? 12.5 : 4.8), af = draai(p.yaw - this.cam); if (v > 0.05) this.cam += af * Math.min(1, dt * (Math.abs(af) < 2.4 ? 1.7 : 0.35) * v * (this.doel ? 1.5 : 1));
     let l = this.op ? 8.4 : 6.6; const h = this.op ? 3.9 : 3.1; const vrij = d => { const x = p.x - Math.sin(this.cam) * d, z = p.z - Math.cos(this.cam) * d; for (const g of this.b.blokken) { const c = Math.cos(g.yaw), s = Math.sin(g.yaw), dx = x - g.x, dz = z - g.z, u = dx * c - dz * s, w = dx * s + dz * c; if (Math.abs(u) < g.a + 0.6 && w > g.b0 - 0.6 && w < g.b1 + 0.6) return false; } return Math.hypot(x - BRON.x, z - BRON.z) > 4 && Math.hypot(x - KIST.x, z - KIST.z) > 3.4; }; while (l > 3 && !vrij(l)) l -= 0.4; this.af = (this.af || l) + (l - (this.af || l)) * Math.min(1, dt * 5); l = this.af;
     v1.set(p.x - Math.sin(this.cam) * l, h + p.y * 0.3, p.z - Math.cos(this.cam) * l); v2.set(p.x + Math.sin(this.cam) * 2.5, (this.op ? 2.1 : 1.7) + p.y * 0.5, p.z + Math.cos(this.cam) * 2.5);
     if (this.vlucht > 0) { const k = this.vlucht / 3.4, w = k * k * (3 - 2 * k); v3.set(26 * w, 3 + 27 * w, 41 + 20 * w); v1.lerp(v3, Math.min(1, w * 1.6)); v3.set(0, 6, -30); v2.lerp(v3, w); }
