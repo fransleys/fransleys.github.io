@@ -1,12 +1,12 @@
 import * as T from 'three';
-import { LEN, HALF, at, frame, place, roadTime } from './track.js';
+import { LEN, HALF, at, frame, place, roadTime, zetBaan, inZone, STANDAARD } from './track.js';
 import { loadUnicorn, Unicorn } from './unicorn.js';
 import { buildWorld, START } from './world.js';
 import { maakRenderer, opVoortgang } from './laden.js';
 import * as A from './audio.js';
 import * as G from './save.js';
 import { TekenScherm, standaard, uitTekst } from './teken.js';
-const $ = id => document.getElementById(id), S = G.state, LAPS = 2, FINISH = START + LEN * LAPS, NEED = 12, SPRONG = 10.4;
+const $ = id => document.getElementById(id), S = G.state, rondes = () => LEN > 1120 ? 1 : 2, eind = () => START + LEN * rondes(), NEED = 12, SPRONG = 10.4;
 const FOES = [{ naam: 'Storm', lane: -3.3 }, { naam: 'Pip', lane: 1.1 }, { naam: 'Saffier', lane: 3.3 }];
 const BOW = ['#ff6b81', '#ffb13d', '#ffe45c', '#6fe08a', '#4fd6ee', '#7d95ff', '#c78bff'];
 let R, scene, cam, W, me, foes = [], mode = 'load', time = 0, paused = false, count = 0, cd = 0, shake = 0;
@@ -14,7 +14,7 @@ const f1 = frame(), f2 = frame(), v1 = new T.Vector3(), v2 = new T.Vector3(), ca
 const input = { x: 0, keys: {} };
 const skinHue = id => (G.SKINS.find(s => s.id === id) || G.SKINS[0]).hue;
 const racer = (u, extra) => ({ u, s: 0, d: 0, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, kalm: 0, vaart: 0, lat: 0, vd: 0, roll: 0, rollV: 0, wob: 0, base: 0, ...extra });
-const RUST = { lat: 0, vd: 0, roll: 0, rollV: 0, wob: 0, base: 0, kalm: 0, vaart: 0 };
+const RUST = { lat: 0, vd: 0, roll: 0, rollV: 0, wob: 0, base: 0, kalm: 0, vaart: 0, vrij: 0, wijk: null, stunt: false };
 let raceT = 0;                              // seconden sinds de start
 
 async function init() {
@@ -23,6 +23,7 @@ async function init() {
   scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, 0.1, 900);
   try { await Promise.race([document.fonts.load('800 40px "Baloo 2"'), new Promise(r => setTimeout(r, 2500))]); } catch { /* systeemletter */ }
   const [, w] = await Promise.all([loadUnicorn(), buildWorld(scene, R)]); W = w;
+  laadBaan();
   me = racer(new Unicorn(S.unicorn, skinHue(S.skin)), { me: true, crystals: 0, energy: 0, power: 0, taken: 0 }); scene.add(me.u.root); me.u.setRider(S.ruiter || 'ridder'); teken();
   foes = FOES.map(f => racer(new Unicorn(['aarde', 'telekinese', 'aarde'][FOES.indexOf(f)], 0), { ...f, foe: true })); foes.forEach(f => scene.add(f.u.root));
   me.aura = new T.Mesh(new T.SphereGeometry(1, 28, 18), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { a: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec3 n,e; void main(){ n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n,e; uniform float a,t; void main(){ float r=pow(1.-abs(dot(n,e)),2.2); gl_FragColor=vec4(mix(vec3(.55,.3,1.),vec3(.4,.95,1.),r),r*a*.8); }' })); me.aura.visible = false; scene.add(me.aura);
@@ -34,6 +35,13 @@ async function init() {
 let dpr = Math.min(devicePixelRatio || 1, 1.75), slow = 0, fast = 0;
 function quality(dt) { if (document.hidden || paused) return; if (dt > 0.026) slow += dt; else { slow = Math.max(0, slow - dt * 0.5); } if (slow > 1.6 && dpr > 0.8) { dpr = Math.max(0.8, dpr * 0.85); slow = 0; resize(); } }
 function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(dpr); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (W) W.pts.material.uniforms.h.value = h * dpr * 0.9; }
+
+// ---------- baan ----------
+let gebouwd = null;
+function laadBaan() {
+  const b = S.banen[S.baan] || null, sleutel = b ? JSON.stringify([b.pts, b.items]) : 'standaard'; if (sleutel === gebouwd) return; gebouwd = sleutel;
+  zetBaan(b ? { pts: b.pts, stunts: b.items.filter(q => q.k === 'looping' || q.k === 'schroef') } : STANDAARD); W.bouw(b ? b.items.filter(q => q.k !== 'looping' && q.k !== 'schroef') : null);
+}
 
 // ---------- schermen ----------
 function show(id) { for (const e of document.querySelectorAll('.scherm')) e.classList.toggle('aan', e.id === id); $('hud').classList.toggle('aan', id === 'hud'); }
@@ -142,28 +150,30 @@ function startRace() {
   const hues = G.SKINS.filter(s => s.id !== S.skin).map(s => [s.hue, Math.random() + S.skins.includes(s.id)]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
   const rs = G.RUITERS.map(k => k.id).filter(k => k !== S.ruiter).sort(() => Math.random() - 0.5);
   const mist = G.UNICORNS.find(k => !S.unicorns.includes(k.id))?.id, soort = (mist ? mist === 'aarde' : Math.random() < 0.5) ? ['aarde', 'telekinese', 'aarde'] : ['telekinese', 'aarde', 'telekinese'];
-  foes.forEach((f, i) => { Object.assign(f, RUST, { s: START - 5 - [2.6, 0, 2.6][i], d: f.lane, aim: f.lane, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, skill: 1.01 + S.druk + i * 0.014 + Math.random() * 0.06 }); f.u.setKind(soort[i]); f.u.u.hue.value = soort[i] === 'aarde' ? [0, -0.45, 0.5][(i + Math.floor(Math.random() * 3)) % 3] : hues[i]; f.u.setRider(rs[i % rs.length]); f.fel = rs[i % rs.length] === 'piraat' ? 0.5 : 0.2; f.u.root.visible = true; f.u.cheer = 0; });
+  foes.forEach((f, i) => { Object.assign(f, RUST, { s: START - 5 - [2.6, 0, 2.6][i], d: f.lane, aim: f.lane, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, skill: 0.992 + S.druk + i * 0.014 + Math.random() * 0.06 }); f.u.setKind(soort[i]); f.u.u.hue.value = soort[i] === 'aarde' ? [0, -0.45, 0.5][(i + Math.floor(Math.random() * 3)) % 3] : hues[i]; f.u.setRider(rs[i % rs.length]); f.fel = rs[i % rs.length] === 'piraat' ? 0.5 : 0.2; f.u.root.visible = true; f.u.cheer = 0; });
   camP.set(0, 0, 0); Object.assign(rig, RIG0); A.playMusic('race'); show('hud'); $('melding').textContent = ''; $('hud').classList.toggle('tips', S.gespeeld < 2); hud(true);
 }
 const base = () => 15 * (1 + 0.02 * (S.level - 1));
 function advance(r, dt, target) {
-  r.stun = Math.max(0, r.stun - dt); r.boost = Math.max(0, r.boost - dt * 4.2);
+  r.stun = Math.max(0, r.stun - dt); r.vrij = Math.max(0, (r.vrij || 0) - dt); r.boost = Math.max(0, r.boost - dt * 4.2);
   // Snelheid leeft: bergop trager, bergaf sneller, en wie lang niets raakt bouwt vaart op.
-  at(r.s, f1); if (r.stun > 0) r.vaart = 0; else r.vaart = Math.min(1, r.vaart + dt * 0.2);
-  const tempo = r.done ? 1 : (0.94 + 0.1 * r.vaart) * (1 - T.MathUtils.clamp(f1.t.y, -0.12, 0.12) * 1.6);
-  const t = r.stun > 0 ? target * 0.35 : (target * tempo + r.boost) * (r.wob > 0 ? 0.93 : 1); r.v += (t - r.v) * Math.min(1, dt * (r.v > t ? 2.4 : r.boost > 0 ? 4 : 1.7));
+  at(r.s, f1); const zone = !r.done && inZone(r.s, 6, 0); if (zone && r.stun <= 0) { if (r.me && !r.stunt) { A.play('boost', 0.8, 0.85); burst(r.u.root.position, 26); } r.boost = Math.max(r.boost, 9); } r.stunt = !!zone; if (r.stun > 0) r.vaart = 0; else r.vaart = Math.min(1, r.vaart + dt * 0.2);
+  const tempo = r.done || zone ? 1 : (0.94 + 0.1 * r.vaart) * (1 - T.MathUtils.clamp(f1.t.y, -0.12, 0.12) * 1.6);
+  const t = r.stun > 0 ? 0.2 : (target * tempo + r.boost) * (r.wob > 0 ? 0.93 : 1); r.v += (t - r.v) * Math.min(1, dt * (r.v > t ? 2.4 : r.boost > 0 ? 4 : 1.7));
   r.s += r.v * dt / Math.max(0.6, 1 + f1.k * r.d);
   // zijdelingse duw en overhellen, als een veer die terugzwiept
   r.wob = Math.max(0, r.wob - dt); r.kalm = Math.max(0, r.kalm - dt); r.d += r.lat * dt; r.lat *= Math.exp(-4.5 * dt); r.rollV += ((r.vd * 0.026 - r.roll) * 72 - r.rollV * 7) * dt; r.roll = T.MathUtils.clamp(r.roll + r.rollV * dt, -0.62, 0.62);
   if (r.y > 0 || r.vy > 0) { r.vy -= 23 * dt; r.y += r.vy * dt; if (r.y <= 0) { if (r.me) rig.hv += r.vy * 0.2; r.y = 0; r.vy = 0; } }
 }
 const rel = (s, r) => { let x = (s - r.s) % LEN; if (x > LEN / 2) x -= LEN; if (x < -LEN / 2) x += LEN; return x; };
-function bump(r, side) { r.stun = 0.55; r.v *= 0.4; if (r.me) { A.play('bump', 1); shake = 0.35; at(r.s, f1); for (let i = 0; i < 12; i++) W.spark(r.u.root.position, '#fff', 5, 0.35, 0.6, 3); } r.rollV += (side || (Math.random() < 0.5 ? -1 : 1)) * 2.4; if (side) r.push = side; }
+// Straf: je staat echt even stil, met sterretjes, en daarna moet je opnieuw op gang komen.
+const STRAF = 1.15;
+function bump(r, side) { r.stun = STRAF; r.v = Math.min(r.v, 1.5); r.boost = 0; r.vrij = STRAF + 1.4; if (r.me) { A.play('bump', 1); shake = 0.45; for (let i = 0; i < 14; i++) W.spark(r.u.root.position, i % 2 ? '#fff' : '#ffd65c', 5, 0.38, 0.7, 3.4); } r.rollV += (side || (Math.random() < 0.5 ? -1 : 1)) * 2.4; }
 function collide(r, x0) {
   for (const f of W.fences) { const x = rel(f.s, r); if (x <= 0 && x > -3 && x0(f) > 0 && f.lift < 0.5 && !(f.hit > 0)) { if (r.y + r.base < 0.62) { bump(r); f.hit = 2.5; } else if (r.me) A.play('crystal', 0.25, 1.4); } }
-  for (const k of W.rocks) { const x = rel(k.s, r); if (Math.abs(x) < 1.7 && Math.abs(k.d - r.d) < 1.6 && k.lift < 0.5 && !(r.stun > 0) && r.y + r.base < k.hoog - 0.35) { bump(r, Math.sign(r.d - k.d) || 1); } }
+  for (const k of W.rocks) { const x = rel(k.s, r); if (Math.abs(x) < 1.7 && Math.abs(k.d - r.d) < 1.6 && k.lift < 0.5 && !(r.vrij > 0) && r.y + r.base < k.hoog - 0.35) { let u = Math.sign(r.d - k.d) || 1; if (Math.abs(k.d + u * 1.9) > HALF - 0.9) u = -u; bump(r, u); r.wijk = k.d + u * 1.9; } }
   for (const p of W.pads) if (Math.abs(rel(p.s, r)) < 1.6 && Math.abs(p.d - r.d) < 1.9 && r.y < 0.4 && r.boost < 5) { r.boost = r.me ? 8.5 : 5.5; if (r.me) A.play('boost', 0.7); }
-  if (r.push) { r.d += r.push * dtNow * 6; if (r.stun <= 0) r.push = 0; }
+  if (r.wijk != null) { if (r.stun > 0) r.d += (r.wijk - r.d) * Math.min(1, dtNow * 4); else r.wijk = null; }
   r.d = T.MathUtils.clamp(r.d, -HALF + 0.9, HALF - 0.9);
 }
 let dtNow = 0;
@@ -209,7 +219,7 @@ function player(dt) {
     if (me.power > 0 && me.u.kind !== 'aarde' && r > -3 && r < 9 + S.level * 0.8) { const k = Math.min(1, dt * 5); c.x -= r * k; c.dd += (me.d - c.dd) * k; c.yy += (me.y + 1 - c.yy) * k; }
     if (Math.abs(r) < 1.5 && Math.abs(c.dd - me.d) < 1.35 && Math.abs(c.yy - me.y - me.base - 1) < 1.5 + me.base && !me.done) { c.on = false; c.back = 1; me.crystals++; me.energy = Math.min(NEED, me.energy + (me.power > 0 ? 0 : 1)); A.play('crystal', 0.35, 0.95 + (me.crystals % 6) * 0.06); me.u.root.getWorldPosition(v2); v2.y += 1; for (let i = 0; i < 5; i++) W.spark(v2, i % 2 ? '#c99bff' : '#8ff4ff', 4, 0.36, 0.5, 3); }
   }
-  if (!me.done && me.s >= FINISH) finish();
+  if (!me.done && me.s >= eind()) finish();
 }
 function foe(f, dt) {
   const gap = me.s - f.s, was = f.s; let t = 15 * f.skill * (1 + 0.018 * (S.level - 1)) + T.MathUtils.clamp(gap * 0.045, -1.5, 1.2); if (f.done) t = mode === 'race' ? 9 : 5;
@@ -218,7 +228,7 @@ function foe(f, dt) {
   for (const w of W.fences) { const x = rel(w.s, f); if (x > 0 && x < f.v * 0.3 && f.y === 0 && f.vy === 0 && f.tried !== w) { f.tried = w; if (Math.random() < 0.9) f.vy = SPRONG; } }
   for (const o of [me, ...foes]) if (o !== f && !o.me && Math.abs(o.s - f.s) < 3 && Math.abs(o.d - f.d) < 1.9) f.d += (Math.sign(f.d - o.d) || 1) * dt * 1.6;
   const m = T.MathUtils.clamp(f.aim - f.d, -1, 1); f.vd = m * 5 * (f.wob > 0 ? 0.4 : 1); f.d += f.vd * dt; f.yaw += (-m * 0.3 - f.yaw) * Math.min(1, dt * 8);
-  advance(f, dt, t); collide(f, w => rel(w.s, { s: was })); if (!f.done && f.s >= FINISH) f.done = ++count;
+  advance(f, dt, t); collide(f, w => rel(w.s, { s: was })); if (!f.done && f.s >= eind()) f.done = ++count;
 }
 function order() { return [me, ...foes].sort((a, b) => (a.done || 99) - (b.done || 99) || b.s - a.s); }
 function finish() {
@@ -232,6 +242,7 @@ function worldAnim(dt) {
   W.crystals.forEach((c, i) => { if (!c.on) { m4.makeScale(0, 0, 0); } else { at(c.s + c.x, f2); v1.copy(f2.p).addScaledVector(f2.r, c.dd).addScaledVector(f2.u, c.yy + Math.sin(time * 3 + i) * 0.1); m4.compose(v1, q4.setFromAxisAngle(YY, time * 2 + i * 0.5), v2.set(1, 1, 1)); } W.cm.setMatrixAt(i, m4); }); W.cm.instanceMatrix.needsUpdate = true;
 }
 function pose(r, dt) {
+  if (r.stun > 0 && mode === 'race' && Math.random() < dt * 16) { at(r.s, f2); v1.copy(f2.p).addScaledVector(f2.r, r.d + Math.cos(time * 7) * 0.7).addScaledVector(f2.t, 0.9 + Math.sin(time * 7) * 0.7).addScaledVector(f2.u, 2.9); W.spark(v1, Math.random() < 0.5 ? '#ffe45c' : '#ffffff', 0.6, 0.6, 0.5, 0.4); }
   place(r.u.root, r.s, r.d, r.y + r.base, r.yaw, r.roll + (r.stun > 0 ? Math.sin(r.stun * 30) * 0.06 : 0)); r.u.roll = r.roll; if (r.me && r.y <= 0) r.u.root.rotateZ(T.MathUtils.clamp(rig.a * 0.011, -0.12, 0.13)); if (r.y > 0) r.u.root.rotateZ(T.MathUtils.clamp(r.vy * 0.035, -0.28, 0.3)); r.u.update(dt, r.v, r.y > 0.15 ? 1 : 0);
   if (r.v > 9 && r.y < 0.3 && Math.random() < dt * (r.me ? 34 : 9)) { at(r.s - 1, f2); v1.copy(f2.p).addScaledVector(f2.r, r.d + (Math.random() - 0.5) * 0.8).addScaledVector(f2.u, 0.15); W.spark(v1, BOW[Math.floor(Math.random() * 7)], 1.6, r.boost > 0 ? 0.6 : 0.36, 0.7, 1.8); }
 }
@@ -244,13 +255,13 @@ function camera(dt) {
   }
   if (mode === 'menu') { at(me.s, f1); const a = Math.sin(time * 0.22) * 0.5 + 0.62, wide = innerWidth > innerHeight; v1.copy(f1.p).addScaledVector(f1.t, Math.cos(a) * 5.7).addScaledVector(f1.r, Math.sin(a) * 5.7).addScaledVector(f1.u, 1.9); v2.copy(f1.p).addScaledVector(f1.u, wide ? (innerHeight < 480 ? 0.6 : 1.12) : 0.3); if (wide) { m4.lookAt(v1, v2, f1.u); const rt = new T.Vector3().setFromMatrixColumn(m4, 0); v2.addScaledVector(rt, -1.25); } cam.position.copy(v1); cam.up.copy(f1.u); cam.lookAt(v2); setFov(46, 1); return; }
   if (mode === 'finish') { at(me.s + 6, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.4 + 2.2).addScaledVector(f2.u, 2.3); at(me.s, f1); v2.copy(f1.p).addScaledVector(f1.r, me.d).addScaledVector(f1.u, 1.2); }
-  else { veer(dt); at(me.s - rig.back, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.72).addScaledVector(f2.u, 4.2 + (rig.back - 7.3) * 0.22 + (me.y + me.base) * 0.4); at(me.s + 7, f1); v2.copy(f1.p).addScaledVector(f1.r, me.d * 0.55).addScaledVector(f1.u, 0.9 + (me.y + me.base) * 0.35); }
+  else { veer(dt); at(me.s - rig.back, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.72).addScaledVector(f2.u, 4.2 + (rig.back - 7.3) * 0.22 + (me.y + me.base) * 0.4); const zn = inZone(me.s, 4, -4); rig.kijk += ((zn ? (zn.k === 'looping' ? 2.6 : 5) : 7) - rig.kijk) * Math.min(1, dt * 3.2); at(me.s + rig.kijk, f1); v2.copy(f1.p).addScaledVector(f1.r, me.d * 0.55).addScaledVector(f1.u, 0.9 + (me.y + me.base) * 0.35); }
   if (camP.lengthSq() === 0) { camP.copy(v1); camL.copy(v2); } const k = 1 - Math.exp(-dt * (mode === 'finish' ? 3 : 13)); camP.lerp(v1, k); camL.lerp(v2, k); shake = Math.max(0, shake - dt); cam.position.copy(camP); if (shake > 0) cam.position.y += Math.sin(shake * 60) * shake * 0.25;
-  const race = mode !== 'finish'; if (race) cam.position.y += rig.h + rig.bob; cam.up.copy(f1.u).lerp(YY, 0.4).normalize(); cam.lookAt(camL); if (race) setFov(rig.fov, 1); else setFov(58, Math.min(1, dt * 5));
+  const race = mode !== 'finish'; if (race) cam.position.addScaledVector(f1.u, rig.h + rig.bob); at(me.s - (race ? rig.back * 0.5 : 0), f2); cam.up.copy(f2.u).lerp(YY, 0.4 * T.MathUtils.clamp(f2.u.y * 4 - 3, 0, 1)).normalize(); cam.lookAt(camL); if (race) setFov(rig.fov, 1); else setFov(58, Math.min(1, dt * 5));
   strepen(race ? T.MathUtils.clamp((me.v - 17.5) / 4.5, 0, 1) : 0, dt);
 }
 // De camera hangt aan een veer. Versnellen: de unicorn schiet weg en het beeld gaat open. Remmen: de camera haalt in. Landen: het beeld veert door.
-const RIG0 = { v: 0, a: 0, back: 5.6, bv: 0, fov: 50, fv: 0, h: 0, hv: 0, bob: 0 }, rig = { ...RIG0 };
+const RIG0 = { v: 0, a: 0, back: 5.6, bv: 0, fov: 50, fv: 0, h: 0, hv: 0, bob: 0, kijk: 7 }, rig = { ...RIG0 };
 const zacht = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1;
 function veer(dt) {
   if (dt <= 0) return; const c = T.MathUtils.clamp, telt = mode === 'race', dv = me.v - 15;
@@ -270,9 +281,9 @@ function setFov(f, k) { const a = innerWidth / innerHeight; if (a < 1) f = Math.
 const last = {};
 const set = (id, v) => { if (last[id] !== v) { last[id] = v; $(id).textContent = v; } };
 function hud(force) {
-  const pl = order().indexOf(me) + 1; set('plaats', pl + 'e'); set('ronde', `Ronde ${Math.min(LAPS, Math.max(1, Math.floor((me.s - START) / LEN) + 1))} van ${LAPS}`); set('kris', me.crystals);
+  const pl = order().indexOf(me) + 1; set('plaats', pl + 'e'); set('ronde', `Ronde ${Math.min(rondes(), Math.max(1, Math.floor((me.s - START) / LEN) + 1))} van ${rondes()}`); set('kris', me.crystals);
   const e = me.power > 0 ? me.power / powerTime() : me.energy / NEED, b = $('kracht'); b.style.setProperty('--v', e.toFixed(3)); b.classList.toggle('klaar', me.energy >= NEED); b.classList.toggle('bezig', me.power > 0);
-  [me, ...foes].forEach((r, i) => { $('m' + i).style.left = T.MathUtils.clamp((r.s - START) / (LEN * LAPS), 0, 1) * 100 + '%'; });
+  [me, ...foes].forEach((r, i) => { $('m' + i).style.left = T.MathUtils.clamp((r.s - START) / (LEN * rondes()), 0, 1) * 100 + '%'; });
 }
 function step(dt) {
   if (paused || !W) return; dtNow = dt;
@@ -283,5 +294,5 @@ function step(dt) {
   me.aura.visible = me.power > 0 && me.u.kind !== 'aarde'; if (me.aura.visible) { me.aura.position.copy(me.u.root.position); at(me.s, f1); me.aura.position.addScaledVector(f1.u, 1.1); me.aura.scale.setScalar(2.1 + Math.sin(time * 8) * 0.08); me.aura.material.uniforms.a.value = Math.min(1, me.power * 2) * 0.9; }
   W.particles(dt); camera(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(me.u.root.position); W.sun.position.copy(me.u.root.position).add(v1.set(18, 34, 14)); if (mode === 'race') hud();
 }
-window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, menu, rel, contact, LEN, START, FINISH, state: S, save: G };
+window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
 init().catch(e => { console.error(e); window.laadFout('Het laden is mislukt.', e?.message || String(e)); });

@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { LEN, HALF, at, frame, place, buildTrack } from './track.js';
+import { LEN, HALF, at, frame, place, buildTrack, zones, inZone, plekOpBaan } from './track.js';
 import { glb, tex } from './unicorn.js';
 export const START = 12;
-const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(20261);
+let zaad = 20261; const rnd = () => (zaad = (zaad * 16807) % 2147483647) / 2147483647;
 const F = frame();
 const geoOf = g => { let m; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) m = o; }); const e = m.geometry.clone().applyMatrix4(m.matrixWorld); e.computeBoundingBox(); return e; };
 async function prop(name) {
@@ -25,68 +25,80 @@ export async function buildWorld(scene, renderer) {
   const env = new T.Scene(); env.add(sky.clone()); const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.02, 1, 1000).texture; scene.environmentIntensity = 0.55; scene.add(sky);
   scene.fog = new T.Fog('#bfe0ff', 110, 380);
   const sun = W.sun = new T.DirectionalLight('#fff1dc', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
-  scene.add(new T.HemisphereLight('#dff0ff', '#d9b8ff', 0.55)); scene.add(buildTrack());
+  scene.add(new T.HemisphereLight('#dff0ff', '#d9b8ff', 0.55)); 
 
   // zwevende eilanden, nooit door de baan heen
   const [isl, cas, rock] = await Promise.all([prop('eiland'), prop('kasteel'), prop('rots')]);
-  const S = []; for (let i = 0; i < 200; i++) { at(i / 200 * LEN, F); S.push(F.p.clone()); }
-  const put = (kind, n, sz0, sz1, near, far) => {
-    const im = new T.InstancedMesh(kind.geo, kind.mat, n), m = new T.Matrix4(), q = new T.Quaternion(), top = kind.geo.boundingBox.max.y, done = put.done;
-    let k = 0, tries = 0;
-    while (k < n && tries++ < 4000) {
-      const s = ((k + rnd() * 0.8) / n) * LEN, sc = sz0 + rnd() * (sz1 - sz0); at(s, F);
-      const d = (rnd() < 0.5 ? -1 : 1) * (near + sc / 2 + rnd() * (far - near)), p = F.p.clone().addScaledVector(F.r, d); p.y = F.p.y + (0.22 - top) * sc + rnd() * 5 - 3;
-      if (S.some(t => Math.hypot(t.x - p.x, t.z - p.z) < sc / 2 + HALF + 2.5) || done.some(o => o.p.distanceTo(p) < (o.r + sc) * 0.62)) continue;
-      done.push({ p, r: sc }); m.compose(p, q.setFromAxisAngle(new T.Vector3(0, 1, 0), rnd() * 6.28), new T.Vector3(sc, sc, sc)); im.setMatrixAt(k++, m);
-    }
-    im.count = k; im.computeBoundingSphere(); scene.add(im);
-  }; put.done = [];
-  put(cas, 7, 11, 16, 9, 34); put(isl, 26, 10, 22, 7, 46);
-
-  // wolken
-  const cg = new T.IcosahedronGeometry(1, 2), cm = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#dcd3ff', emissiveIntensity: 0.38 }), cl = new T.InstancedMesh(cg, cm, 210), m4 = new T.Matrix4();
-  for (let i = 0; i < 210;) {
-    const cx = (rnd() - 0.5) * 420 + 10, cz = (rnd() - 0.5) * 380 + 50, cy = -26 - rnd() * 16, big = 7 + rnd() * 9;
-    for (let k = 0; k < 6 && i < 210; k++, i++) { const r = big * (0.45 + rnd() * 0.55); m4.makeScale(r * 1.5, r * 0.7, r).setPosition(cx + (k - 2.5) * big * 0.8, cy + rnd() * 2, cz + (rnd() - 0.5) * big); cl.setMatrixAt(i, m4); }
-  }
-  scene.add(cl);
-
+  const cg = new T.IcosahedronGeometry(1, 2), cm = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#dcd3ff', emissiveIntensity: 0.38 });
   // startboog
   const arch = new T.Group(), cols = ['#ff6b81', '#ffd65c', '#4fcbe0', '#b57bff'];
   cols.forEach((c, i) => { const t = new T.Mesh(new T.TorusGeometry(HALF + 1.5 + i * 0.46, 0.27, 10, 44, Math.PI), new T.MeshStandardMaterial({ color: c, roughness: 0.35 })); t.rotation.y = Math.PI / 2; arch.add(t); });
   const sign = canvasTex(1024, 192, (x, w, h) => { x.fillStyle = '#3a1a78'; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 60); x.fill(); x.lineWidth = 12; x.strokeStyle = '#ffd65c'; x.stroke(); x.fillStyle = '#fff'; x.font = '800 118px "Baloo 2", system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Unicorn Stars', w / 2, h / 2 + 10); });
   const sm = new T.Mesh(new T.PlaneGeometry(8.6, 1.6), new T.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false })); sm.position.set(-0.42, HALF + 1.6, 0); sm.rotation.y = -Math.PI / 2; const s2 = sm.clone(); s2.rotation.y = Math.PI / 2; s2.position.x = 0.42; arch.add(sm, s2);
-  place(arch, START, 0, 0); scene.add(arch);
+  
   const chk = canvasTex(256, 64, (x, w, h) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#2b1a52'; x.fillRect(i * 16, j * 16, 16, 16); } });
-  const line = new T.Mesh(new T.PlaneGeometry(HALF * 2, 2.4), new T.MeshStandardMaterial({ map: chk, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })); line.geometry.rotateX(-Math.PI / 2).rotateY(Math.PI / 2); line.receiveShadow = true; place(line, START, 0, 0.03); scene.add(line);
+  const line = new T.Mesh(new T.PlaneGeometry(HALF * 2, 2.4), new T.MeshStandardMaterial({ map: chk, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })); line.geometry.rotateX(-Math.PI / 2).rotateY(Math.PI / 2); line.receiveShadow = true;
 
   // wat er op de baan staat
   const stripe = canvasTex(256, 16, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#7a4be0'; x.fillRect(i * 32, 0, 32, h); } });
   const pole = new T.CylinderGeometry(0.13, 0.13, HALF * 2, 10).rotateX(Math.PI / 2), post = new T.CylinderGeometry(0.24, 0.3, 1.9, 12).translate(0, 0.95, 0), ball = new T.IcosahedronGeometry(0.36, 2).translate(0, 2.05, 0);
   const pm1 = new T.MeshStandardMaterial({ map: stripe, roughness: 0.45 }), pm2 = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 }), pm3 = new T.MeshStandardMaterial({ color: '#ffc93c', roughness: 0.3, metalness: 0.2 });
   { const uv = pole.attributes.uv; for (let i = 0; i < uv.count; i++) { const a = uv.getX(i); uv.setXY(i, uv.getY(i), a); } }
-  const addFence = s => { const g = new T.Group(), b = []; for (const y of [0.42, 0.86]) { const p = new T.Mesh(pole, pm1); p.position.y = y; p.castShadow = true; g.add(p); b.push(p); } for (const z of [-HALF - 0.3, HALF + 0.3]) { const a = new T.Mesh(post, pm2), c = new T.Mesh(ball, pm3); a.position.z = c.position.z = z; a.position.y = c.position.y = 0.3; g.add(a, c); } place(g, s, 0); scene.add(g); W.fences.push({ s, g, b, hit: 0, lift: 0 }); };
+  let B = null; const addFence = s => { const g = new T.Group(), b = []; for (const y of [0.42, 0.86]) { const p = new T.Mesh(pole, pm1); p.position.y = y; p.castShadow = true; g.add(p); b.push(p); } for (const z of [-HALF - 0.3, HALF + 0.3]) { const a = new T.Mesh(post, pm2), c = new T.Mesh(ball, pm3); a.position.z = c.position.z = z; a.position.y = c.position.y = 0.3; g.add(a, c); } place(g, s, 0); B.add(g); W.fences.push({ s, g, b, hit: 0, lift: 0 }); };
   rock.mat.roughness = 0.75; const glow = rock.mat.clone(); glow.emissive = new T.Color('#8a4dff'); glow.emissiveIntensity = 0.4;
-  const addRock = (s, d) => { const m = new T.Mesh(rock.geo, rock.mat); const z = 2.1 + rnd() * 0.35, bb = rock.geo.boundingBox, hoog = 1.35 + rnd() * 0.2, zy = hoog / (bb.max.y - bb.min.y); m.scale.set(z, zy, z); m.castShadow = true; const y0 = -bb.min.y * zy - 0.12, yaw = rnd() * 6.28; place(m, s, d, y0, yaw); scene.add(m); W.rocks.push({ s, d, hoog, m, y0, yaw, lift: 0, t: rnd() * 6, norm: rock.mat, glow }); };
+  const addRock = (s, d) => { const m = new T.Mesh(rock.geo, rock.mat); const z = 2.1 + rnd() * 0.35, bb = rock.geo.boundingBox, hoog = 1.35 + rnd() * 0.2, zy = hoog / (bb.max.y - bb.min.y); m.scale.set(z, zy, z); m.castShadow = true; const y0 = -bb.min.y * zy - 0.12, yaw = rnd() * 6.28; place(m, s, d, y0, yaw); B.add(m); W.rocks.push({ s, d, hoog, m, y0, yaw, lift: 0, t: rnd() * 6, norm: rock.mat, glow }); };
   const padT = canvasTex(128, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#12c9bd'); g.addColorStop(1, '#7ff5dc'); x.fillStyle = g; x.beginPath(); x.roundRect(2, 2, 124, 124, 22); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 15; x.lineCap = x.lineJoin = 'round'; for (const o of [22, 58]) { x.beginPath(); x.moveTo(o, 28); x.lineTo(o + 34, 64); x.lineTo(o, 100); x.stroke(); } });
   const padG = new T.PlaneGeometry(3.4, 2.8).rotateX(-Math.PI / 2), padM = new T.MeshBasicMaterial({ map: padT, transparent: true, polygonOffset: true, polygonOffsetFactor: -3 });
-  const addPad = (s, d) => { const m = new T.Mesh(padG, padM); place(m, s, d, 0.05); scene.add(m); W.pads.push({ s, d }); };
+  const addPad = (s, d) => { const m = new T.Mesh(padG, padM); place(m, s, d, 0.05); B.add(m); W.pads.push({ s, d }); };
   const cr = (s, d, y = 0.95) => W.crystals.push({ s, d, y, on: true, x: 0, dd: d, yy: y });
   const row = (s, d, n = 5, dd = 0) => { for (let i = 0; i < n; i++) cr(s + i * 2.3, d + dd * i); };
   const arc = s => { for (let i = -2; i <= 2; i++) cr(s + i * 2, 0, 2.4 - i * i * 0.28); };
-  const seq = ['line', 'fence', 'rocks', 'pad', 'zig', 'gate', 'fence', 'rocks2', 'line', 'pad']; let k = 0;
-  for (let s = START + 34; s < LEN - 12; s += 21, k++) {
-    const side = k % 2 ? 1 : -1, q = seq[k % seq.length];
-    if (q === 'line') row(s, side * 2.6);
-    if (q === 'fence') { addFence(s + 4); arc(s + 4); }
-    if (q === 'rocks') { addRock(s, side * 2.7); addRock(s + 9, -side * 2.7); row(s - 3, -side * 2.7, 3); row(s + 7, side * 2.7, 3); }
-    if (q === 'pad') { addPad(s, side * 2.4); row(s + 5, side * 2.4, 4); }
-    if (q === 'zig') row(s - 2, side * 3, 7, -side);
-    if (q === 'gate') { addRock(s + 4, -3.2); addRock(s + 4, 3.2); row(s, 0, 5); }
-    if (q === 'rocks2') { addRock(s, 0); addRock(s + 10, side * 3); row(s - 2, side * 3, 3); row(s + 8, -side * 2, 4); }
-  }
   const og = new T.OctahedronGeometry(0.42, 0).scale(0.8, 1.35, 0.8), om = new T.MeshStandardMaterial({ color: '#c9a2ff', roughness: 0.12, metalness: 0.1, emissive: '#8b46ff', emissiveIntensity: 0.55, flatShading: true });
-  W.cm = new T.InstancedMesh(og, om, W.crystals.length); W.cm.frustumCulled = false; scene.add(W.cm);
+  // Alles wat van de vorm van de baan afhangt, wordt hier (opnieuw) gebouwd.
+  W.bouw = items => {
+    if (B) { scene.remove(B); B.traverse(o => { if (o.userData.eigen) { o.geometry.dispose(); if (o.userData.eigen > 1) o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }); }
+    zaad = 20261; B = new T.Group(); scene.add(B); W.fences = []; W.rocks = []; W.crystals = []; W.pads = [];
+    const baan = buildTrack(); baan.children.forEach(o => { o.userData.eigen = 2; }); B.add(baan); place(arch, START, 0, 0); place(line, START, 0, 0.03); B.add(arch, line);
+    const S = [], mn = new T.Vector3(1e9, 1e9, 1e9), mx = mn.clone().negate(); for (let i = 0; i < 260; i++) { at(i / 260 * LEN, F); S.push(F.p.clone()); mn.min(F.p); mx.max(F.p); }
+    const done = [], put = (kind, n, sz0, sz1, near, far) => {
+      const im = new T.InstancedMesh(kind.geo, kind.mat, n), m = new T.Matrix4(), q = new T.Quaternion(), top = kind.geo.boundingBox.max.y; let k = 0, tries = 0;
+      while (k < n && tries++ < 5000) {
+        const s = (((k + rnd() * 0.8 + Math.floor(tries / 50) * 0.37) / n) % 1) * LEN, sc = sz0 + rnd() * (sz1 - sz0); if (inZone(s)) continue; at(s, F);
+        const d = (rnd() < 0.5 ? -1 : 1) * (near + sc / 2 + rnd() * (far - near)), p = F.p.clone().addScaledVector(F.r, d); p.y = F.p.y + (0.22 - top) * sc + rnd() * 5 - 3;
+        if (S.some(t => Math.hypot(t.x - p.x, t.z - p.z) < sc / 2 + HALF + 2.5) || done.some(o => o.p.distanceTo(p) < (o.r + sc) * 0.62)) continue;
+        done.push({ p, r: sc }); m.compose(p, q.setFromAxisAngle(new T.Vector3(0, 1, 0), rnd() * 6.28), new T.Vector3(sc, sc, sc)); im.setMatrixAt(k++, m);
+      }
+      im.count = k; im.computeBoundingSphere(); B.add(im);
+    };
+    put(cas, 7, 11, 16, 9, 34); put(isl, 26, 10, 22, 7, 46);
+    const cl = new T.InstancedMesh(cg, cm, 210), m4 = new T.Matrix4(), bx = Math.max(420, mx.x - mn.x + 170), bz = Math.max(380, mx.z - mn.z + 170);
+    for (let i = 0; i < 210;) {
+      const cx = (rnd() - 0.5) * bx + (mn.x + mx.x) / 2, cz = (rnd() - 0.5) * bz + (mn.z + mx.z) / 2, cy = mn.y - 26 - rnd() * 16, big = 7 + rnd() * 9;
+      for (let k = 0; k < 6 && i < 210; k++, i++) { const r = big * (0.45 + rnd() * 0.55); m4.makeScale(r * 1.5, r * 0.7, r).setPosition(cx + (k - 2.5) * big * 0.8, cy + rnd() * 2, cz + (rnd() - 0.5) * big); cl.setMatrixAt(i, m4); }
+    }
+    cl.computeBoundingSphere(); B.add(cl);
+    // stunts: een brede boost aan de ingang en kristallen in het midden
+    for (const z of zones) { for (const d of [-3, 0, 3]) addPad(z.a - 6, d); for (let s = z.a + 8; s < z.b - 4; s += 5) cr(s, z.k === 'looping' ? Math.sin((s - z.a) * 0.09) * 2.4 : 0); }
+    if (items) {
+      for (const q of items) { let s = plekOpBaan(q.u); const z = inZone(s, 20, 12); if (z) s = z.b + 12; s = T.MathUtils.clamp(s, START + 26, LEN - 8); if (q.k === 'hek') { addFence(s); arc(s); } else if (q.k === 'rots') addRock(s, q.d); else if (q.k === 'boost') { addPad(s, q.d); row(s + 5, q.d, 4); } }
+      const vol = s => inZone(s, 16, 8) || [...W.fences, ...W.rocks, ...W.pads].some(o => Math.abs(o.s - s - 4) < 11);
+      for (let s = START + 34, k = 0; s < LEN - 14; s += 22, k++) if (!vol(s)) k % 3 === 2 ? row(s - 2, (k % 2 ? 1 : -1) * 3, 6, k % 2 ? -1.1 : 1.1) : row(s, (k % 2 ? 1 : -1) * 2.6);
+    } else {
+      const seq = ['line', 'fence', 'rocks', 'pad', 'zig', 'gate', 'fence', 'rocks2', 'line', 'pad']; let k = 0;
+      for (let s = START + 34; s < LEN - 12; s += 21) {
+        const z = inZone(s, 26, 10); if (z) { s = z.b + 12 - 21 + 0.01; continue; }
+        const side = k % 2 ? 1 : -1, q = seq[k++ % seq.length];
+        if (q === 'line') row(s, side * 2.6);
+        if (q === 'fence') { addFence(s + 4); arc(s + 4); }
+        if (q === 'rocks') { addRock(s, side * 2.7); addRock(s + 9, -side * 2.7); row(s - 3, -side * 2.7, 3); row(s + 7, side * 2.7, 3); }
+        if (q === 'pad') { addPad(s, side * 2.4); row(s + 5, side * 2.4, 4); }
+        if (q === 'zig') row(s - 2, side * 3, 7, -side);
+        if (q === 'gate') { addRock(s + 4, -3.2); addRock(s + 4, 3.2); row(s, 0, 5); }
+        if (q === 'rocks2') { addRock(s, 0); addRock(s + 10, side * 3); row(s - 2, side * 3, 3); row(s + 8, -side * 2, 4); }
+      }
+    }
+    W.cm = new T.InstancedMesh(og, om, W.crystals.length); W.cm.frustumCulled = false; B.add(W.cm);
+  };
 
   // stenen brug voor de aardekracht: ronde keien met een graslaag
   const kei = new T.CylinderGeometry(1.5, 1.15, 1.7, 9, 1).scale(0.62, 1, 1.05).translate(0, 0.85, 0).toNonIndexed(); kei.computeVertexNormals();

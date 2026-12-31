@@ -1,17 +1,53 @@
 import * as T from 'three';
 export const HALF = 5;                       // halve breedte van de baan
-const P = [[0, 0, 0], [70, 0, -4], [125, 4, 18], [150, 9, 68], [118, 13, 112], [66, 11, 118], [34, 7, 92], [2, 5, 76], [-34, 8, 100], [-82, 12, 104], [-116, 9, 66], [-104, 4, 24], [-60, 0, 4]].map(p => new T.Vector3(...p));
-const curve = new T.CatmullRomCurve3(P, true, 'centripetal'); curve.arcLengthDivisions = 1600;
-export const LEN = curve.getLength(), N = 900;
-const pos = [], tan = [], up = [], right = [], kr = [];
-for (let i = 0; i < N; i++) { pos.push(curve.getPointAt(i / N)); tan.push(curve.getTangentAt(i / N).normalize()); }
-const Y = new T.Vector3(0, 1, 0), raw = tan.map((t, i) => { const a = tan[(i + N - 6) % N], b = tan[(i + 6) % N]; return a.x * b.z - a.z * b.x; });
-for (let i = 0; i < N; i++) {
-  let s = 0; for (let k = -14; k <= 14; k++) s += raw[(i + k + N) % N]; s /= 29;
-  const r = new T.Vector3().crossVectors(tan[i], Y).normalize(), a = T.MathUtils.clamp(s * 1.3, -0.3, 0.3);
-  r.applyAxisAngle(tan[i], a); right.push(r); up.push(new T.Vector3().crossVectors(r, tan[i]).normalize());
+// Een plan: punten [x, y, z] van een gesloten baan, en loopings of schroeven op plek u (0 tot 1).
+export const STANDAARD = { pts: [[0, 0, 0], [70, 0, -4], [125, 4, 18], [150, 9, 68], [118, 13, 112], [66, 11, 118], [34, 7, 92], [2, 5, 76], [-34, 8, 100], [-82, 12, 104], [-116, 9, 66], [-104, 4, 24], [-60, 0, 4]], stunts: [{ k: 'looping', u: 0.33 }, { k: 'schroef', u: 0.6333 }] };
+export let LEN = 1, N = 1;
+export let zones = [];                       // stukken met een stunt: { k, a, b } in meters langs de baan
+let pos = [], tan = [], up = [], right = [], kr = [], paren = [];
+const Y = new T.Vector3(0, 1, 0), glad = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
+// Looping: de hoek loopt van 0 tot 360 graden, onderaan flauw en bovenaan krap, zoals een echte achtbaan.
+const LOOP = 112, BREED = 15, LUS = []; { let x = 0, y = 0; const n = 160; for (let i = 0; i <= n; i++) { const a = i / n, h = Math.PI * 2 * a - 0.85 * Math.sin(Math.PI * 2 * a); LUS.push([x, y, h]); x += Math.cos(h) * LOOP / n; y += Math.sin(h) * LOOP / n; } }
+export const STUNT = { looping: LUS[160][0], schroef: 92 }, AANLOOP = 45;
+export const kromme = pts => { const c = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p)), true, 'centripetal'); c.arcLengthDivisions = 1600; return c; };
+export function zetBaan(plan) {
+  const c = kromme(plan.pts), L = c.getLength(), M = Math.round(L * 1.4), B = []; for (let i = 0; i < M; i++) B.push(c.getPointAt(i / M));
+  const basis = (s, o) => { const f = ((s / L % 1) + 1) % 1 * M, i = Math.floor(f) % M; return o.lerpVectors(B[i], B[(i + 1) % M], f - Math.floor(f)); };
+  const st = [...plan.stunts].sort((a, b) => a.u - b.u).map(q => ({ k: q.k, a: q.u * L, b: q.u * L + STUNT[q.k] }));
+  // zijwaartse uitwijking, zodat de in- en uitgang van de looping naast elkaar liggen
+  const zij = s => { let w = 0; for (const q of st) if (q.k === 'looping') { if (s < q.a) w -= BREED / 2 * glad((s - q.a + AANLOOP) / AANLOOP); else if (s > q.b) w += BREED / 2 * glad((q.b + AANLOOP - s) / AANLOOP); } return w; };
+  const A = new T.Vector3(), Q = new T.Vector3(), V = new T.Vector3(), R = new T.Vector3(), pad = [];
+  const zet = (s, w, h, rol, soort) => {
+    basis(s, A); basis(s + 0.8, Q); basis(s - 0.8, V); const t = Q.sub(V).normalize(), th = V.copy(t).setY(0).normalize(); R.crossVectors(th, Y).normalize(); const p = A.clone().addScaledVector(R, w); p.y += h;
+    const u = soort === 'looping' ? th.clone().multiplyScalar(-Math.sin(rol)).addScaledVector(Y, Math.cos(rol)) : soort === 'schroef' ? R.clone().multiplyScalar(-Math.sin(rol)).addScaledVector(Y, Math.cos(rol)) : Y.clone(); pad.push({ p, u, s, z: soort });
+  };
+  let s = 0; const stap = 0.7;
+  for (const q of st) {
+    for (; s < q.a - stap / 2; s += stap) zet(s, zij(s), 0, 0, '');
+    if (q.k === 'looping') for (let i = 0; i <= 160; i++) { const [x, y, h] = LUS[i]; let w = 0; for (const o of st) if (o !== q && o.k === 'looping') { const v = q.a + x; if (v < o.a) w -= BREED / 2 * glad((v - o.a + AANLOOP) / AANLOOP); else w += BREED / 2 * glad((o.b + AANLOOP - v) / AANLOOP); } zet(q.a + x, w + BREED * (glad((i / 160 - 0.1) / 0.8) - 0.5), y, h, 'looping'); }
+    else for (let i = 0; i <= 150; i++) { const a = i / 150, h = Math.PI * 2 * a - Math.sin(Math.PI * 2 * a), v = q.a + a * STUNT.schroef; zet(v, zij(v) + 5 * Math.sin(h), 5 * (1 - Math.cos(h)), h, 'schroef'); }
+    s = q.b + stap;
+  }
+  for (; s < L - stap / 2; s += stap) zet(s, zij(s), 0, 0, '');
+  // gelijkmatig verdelen over de echte lengte
+  const cum = [0]; for (let i = 1; i <= pad.length; i++) cum.push(cum[i - 1] + pad[i % pad.length].p.distanceTo(pad[i - 1].p));
+  LEN = cum[pad.length]; N = Math.round(LEN / 0.72); pos = []; tan = []; up = []; right = []; kr = []; zones = []; paren = []; const ref = [], zone = [];
+  for (let i = 0, k = 0; i < N; i++) { const d = i / N * LEN; while (cum[k + 1] < d) k++; const a = pad[k], b = pad[(k + 1) % pad.length], f = (d - cum[k]) / Math.max(1e-6, cum[k + 1] - cum[k]); pos.push(a.p.clone().lerp(b.p, f)); ref.push(a.u.clone().lerp(b.u, f).normalize()); zone.push(a.z); }
+  for (let k = 0; k < pad.length; k++) { if (!pad[k].z) paren.push([pad[k].s, cum[k]]); const w = pad[k - 1]?.z || ''; if (pad[k].z && !w) zones.push({ k: pad[k].z, a: cum[k], b: cum[k] }); if (pad[k].z) zones[zones.length - 1].b = cum[k]; }
+  for (let i = 0; i < N; i++) tan.push(pos[(i + 1) % N].clone().sub(pos[(i + N - 1) % N]).normalize());
+  const raw = tan.map((t, i) => { if (zone[i]) return 0; const a = tan[(i + N - 6) % N], b = tan[(i + 6) % N]; return a.x * b.z - a.z * b.x; });
+  for (let i = 0; i < N; i++) {
+    let m = 0; for (let k = -14; k <= 14; k++) m += raw[(i + k + N) % N]; m /= 29;
+    const r = new T.Vector3().crossVectors(tan[i], ref[i]).normalize(); if (!zone[i]) r.applyAxisAngle(tan[i], T.MathUtils.clamp(m * 1.3, -0.3, 0.3)); right.push(r);
+  }
+  // overgangen tussen gewone baan en stunt vloeiend maken
+  for (let ronde = 0; ronde < 6; ronde++) { const o = right.map(r => r.clone()); for (let i = 0; i < N; i++) right[i].add(o[(i + 1) % N]).add(o[(i + N - 1) % N]).addScaledVector(tan[i], -right[i].dot(tan[i])).normalize(); }
+  for (let i = 0; i < N; i++) up.push(new T.Vector3().crossVectors(right[i], tan[i]).normalize());
+  for (let i = 0; i < N; i++) kr.push(right[(i + 1) % N].clone().sub(right[(i + N - 1) % N]).dot(tan[i]) / (2 * LEN / N));
 }
-for (let i = 0; i < N; i++) kr.push(right[(i + 1) % N].clone().sub(right[(i + N - 1) % N]).dot(tan[i]) / (2 * LEN / N));
+export const inZone = (s, voor = 0, na = 0) => { s = ((s % LEN) + LEN) % LEN; return zones.find(z => s > z.a - voor && s < z.b + na) || null; };
+// van plek op het getekende plan (0 tot 1) naar meters op de echte baan
+export function plekOpBaan(u) { const L = paren.length ? paren[paren.length - 1][0] : 1, s = u * L; let k = paren.findIndex(p => p[0] >= s); if (k < 0) k = paren.length - 1; return paren[k][1]; }
 export function at(s, o) {
   const f = (((s % LEN) + LEN) % LEN) / LEN * N, i = Math.floor(f) % N, j = (i + 1) % N, k = f - Math.floor(f);
   o.p.lerpVectors(pos[i], pos[j], k); o.t.lerpVectors(tan[i], tan[j], k).normalize(); o.u.lerpVectors(up[i], up[j], k).normalize(); o.r.lerpVectors(right[i], right[j], k).normalize(); o.k = kr[i] + (kr[j] - kr[i]) * k; return o;
