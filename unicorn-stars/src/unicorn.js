@@ -5,7 +5,7 @@ import { standaard, alsTextuur } from './teken.js';
 import { haalBuffer, haalTextuur } from './laden.js';
 export const tex = async (u, srgb) => { const t = await haalTextuur(u); t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 export const glb = async u => new GLTFLoader().parseAsync(await haalBuffer(u), '');
-const kinds = {}, riders = {};
+const kinds = {}; export const riders = {};
 // waar het teken komt, gemeten op het lijf in rust: x, y en grootte voor schouder en bil
 export const PLEK = { telekinese: [[0.166, -0.05, 0.215], [-0.152, -0.055, 0.235]], licht: [[0.166, -0.05, 0.215], [-0.152, -0.055, 0.235]], aarde: [[0.205, -0.135, 0.2], [-0.16, -0.06, 0.235]] };
 const vast = {}; const basisTeken = k => vast[k] ||= standaard(k).map(alsTextuur);
@@ -14,7 +14,7 @@ const st = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 async function loadRider(n) {
   const b = `models/ruiter-${n}`, [g, map, mr, nm] = await Promise.all([glb(b + '.glb'), tex(b + '-color.jpg', true), tex(b + '-mr.jpg'), tex(b + '-normal.jpg')]);
   let geo; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) geo = o.geometry.clone().applyMatrix4(o.matrixWorld); });
-  const p = geo.attributes.position, flap = new Float32Array(p.count), wide = n === 'astronaut' ? 0.05 : 0.1;
+  const raw = geo.clone(), p = geo.attributes.position, flap = new Float32Array(p.count), wide = n === 'astronaut' ? 0.05 : 0.1;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     if (n === 'ridder' && x < -0.075 && y < 0.13) flap[i] = st(0.13, -0.3, y);          // cape
@@ -22,7 +22,7 @@ async function loadRider(n) {
     if (n === 'piraat' && x < -0.07 && y < 0.2 && y > -0.36) flap[i] = 0.55 * st(0.2, -0.3, y) * st(-0.07, -0.16, x);  // haar en jaspand
     p.setZ(i, z + Math.sign(z) * wide * st(KRUIS[n] + 0.06, KRUIS[n] - 0.1, y) * st(0.02, 0.07, Math.abs(z)));  // benen om de flanken
   }
-  geo.setAttribute('flap', new T.BufferAttribute(flap, 1)); riders[n] = { geo, map, mr, nm, seat: KRUIS[n] };
+  geo.setAttribute('flap', new T.BufferAttribute(flap, 1)); riders[n] = { geo, raw, map, mr, nm, seat: KRUIS[n] };
 }
 export async function loadUnicorn() {
   await Promise.all([...['telekinese', 'aarde'].map(async k => {

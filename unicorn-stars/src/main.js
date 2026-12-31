@@ -4,6 +4,8 @@ import { loadUnicorn, Unicorn } from './unicorn.js';
 import { buildWorld, START } from './world.js';
 import { maakRenderer, opVoortgang } from './laden.js';
 import { Rekenspel, TAFELS, voortgang } from './tafels.js';
+import { Letterspel } from './letters.js';
+import { Plein } from './plein.js';
 import * as A from './audio.js';
 import * as G from './save.js';
 import { BaanTekenaar, metHeuvels, mini } from './baan.js';
@@ -13,11 +15,11 @@ const FOES = [{ naam: 'Storm', lane: -3.3 }, { naam: 'Pip', lane: 1.1 }, { naam:
 const BOW = ['#ff6b81', '#ffb13d', '#ffe45c', '#6fe08a', '#4fd6ee', '#7d95ff', '#c78bff'];
 let R, scene, cam, W, me, foes = [], mode = 'load', time = 0, paused = false, count = 0, cd = 0, shake = 0;
 const f1 = frame(), f2 = frame(), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), camP = new T.Vector3(), camL = new T.Vector3(), m4 = new T.Matrix4(), q4 = new T.Quaternion(), YY = new T.Vector3(0, 1, 0);
-const input = { x: 0, keys: {} };
+const input = { x: 0, y: 0, keys: {} };
 const skinHue = id => (G.SKINS.find(s => s.id === id) || G.SKINS[0]).hue;
 const racer = (u, extra) => ({ u, s: 0, d: 0, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, kalm: 0, vaart: 0, lat: 0, vd: 0, roll: 0, rollV: 0, wob: 0, base: 0, ...extra });
 const RUST = { lat: 0, vd: 0, roll: 0, rollV: 0, wob: 0, base: 0, kalm: 0, vaart: 0, vrij: 0, wijk: null, stunt: false, vlucht: false };
-let tafel = false, reken = null;             // rekentafels bezig?
+let tafel = false, reken = null, spellen = {};   // 'tafels', 'letters' of niets
 const TAFELBAAN = { pts: STANDAARD.pts.map(([x, y, z]) => [x, y * 0.42, z]), stunts: [] };
 let raceT = 0;                              // seconden sinds de start
 
@@ -27,13 +29,12 @@ async function init() {
   scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, 0.1, 900);
   try { await Promise.race([document.fonts.load('800 40px "Baloo 2"'), new Promise(r => setTimeout(r, 2500))]); } catch { /* systeemletter */ }
   const [, w] = await Promise.all([loadUnicorn(), buildWorld(scene, R)]); W = w;
-  laadBaan();
   me = racer(new Unicorn(S.unicorn, skinHue(S.skin)), { me: true, crystals: 0, energy: 0, power: 0, taken: 0 }); scene.add(me.u.root); me.u.setRider(S.ruiter || 'ridder'); teken();
-  foes = FOES.map(f => racer(new Unicorn(['aarde', 'telekinese', 'aarde'][FOES.indexOf(f)], 0), { ...f, foe: true })); foes.forEach(f => scene.add(f.u.root));
+  foes = FOES.map(f => racer(new Unicorn(['aarde', 'telekinese', 'aarde'][FOES.indexOf(f)], 0), { ...f, foe: true })); foes.forEach(f => { f.u.root.visible = false; scene.add(f.u.root); });
   me.aura = new T.Mesh(new T.SphereGeometry(1, 28, 18), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { a: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec3 n,e; void main(){ n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n,e; uniform float a,t; void main(){ float r=pow(1.-abs(dot(n,e)),2.2); gl_FragColor=vec4(mix(vec3(.55,.3,1.),vec3(.4,.95,1.),r),r*a*.8); }' })); me.aura.visible = false; scene.add(me.aura);
   resize(); addEventListener('resize', resize); controls(); ui();
-  G.sync(() => { me.u.setKind(S.unicorn); teken(); me.u.u.hue.value = skinHue(S.skin); me.u.setRider(S.ruiter || 'ridder'); if (mode === 'menu') menu(); });
-  menu(); $('load').classList.add('weg'); let last = performance.now();
+  G.sync(() => { me.u.setKind(S.unicorn); teken(); me.u.u.hue.value = skinHue(S.skin); if (thuis && mode !== 'teken') menu('zelfde'); });
+  plein = new Plein(scene, W, me, () => skinHue(S.skin), roep); menu(null); $('load').classList.add('weg'); let last = performance.now();
   const loop = n => { const dt = Math.min(0.05, (n - last) / 1000); last = n; if (!window.__stop) { step(dt); R.render(scene, cam); quality(dt); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 }
 let dpr = Math.min(devicePixelRatio || 1, 1.75), slow = 0, fast = 0;
@@ -50,11 +51,28 @@ function laadBaan() {
 
 // ---------- schermen ----------
 function show(id) { for (const e of document.querySelectorAll('.scherm')) e.classList.toggle('aan', e.id === id); $('hud').classList.toggle('aan', id === 'hud'); }
-function menu() {
-  mode = 'menu'; paused = false; if (tafel) { zetTafel(false); laadBaan(); } resetWorld(); A.playMusic('menu'); A.hooves(0, 1);
-  me.s = START - 3; me.d = 0; me.y = me.v = me.yaw = me.vy = 0; Object.assign(me, RUST); me.power = 0; me.u.cheer = 0; me.aura.visible = false; foes.forEach(f => { f.u.root.visible = false; }); $('ziel').textContent = duo();
-  camP.set(0, 0, 0); shake = 0; drawMenu(); const klaar = S.gekozen && S.naam && S.ruiter && S.ruiterNaam; if (!klaar) kies(); else show('menu');
+// Naar het plein. van: de poort waar je uit komt, 'zelfde' om te blijven staan, of niets voor het begin.
+let plein = null, thuis = false, laatste = null;
+function menu(van = laatste) {
+  paused = false; zetTafel(false); if (me.power || W.cm) resetWorld(); A.playMusic('menu'); A.hooves(0, 1); Object.assign(me, RUST, { y: 0, v: 0, yaw: 0, vy: 0, power: 0 }); me.u.cheer = 0; me.aura.visible = false; foes.forEach(f => { f.u.root.visible = false; });
+  thuis = true; document.body.classList.add('thuis'); W.toon(false); W.sfeer(true); W.licht.visible = false; shake = 0; losStuur(); $('ziel').textContent = duo(); $('melding').textContent = '';
+  if (!(S.gekozen && S.naam && S.ruiter && S.ruiterNaam)) { plein.open('zelfde'); kies(); return; }
+  mode = 'plein'; plein.open(van); drawMenu(); show('hud'); if (van === null) hint(`Hallo ${S.ruiterNaam}! ${S.naam} staat in de stal.`, 9); else if (S.boxen && van !== 'zelfde') hint('Er staat een box klaar op het plein!', 6); else if (van !== 'zelfde') hint('', 0);
 }
+const flits = fn => { mode = 'wacht'; $('flits').classList.add('aan'); setTimeout(() => { fn(); requestAnimationFrame(() => requestAnimationFrame(() => $('flits').classList.remove('aan'))); }, 330); };
+let hintT = 0; function hint(t, sec = 5) { $('raad').textContent = t; $('papa').classList.toggle('aan', !!t); clearTimeout(hintT); if (sec) hintT = setTimeout(() => $('papa').classList.remove('aan'), sec * 1000); }
+const roep = {
+  poort(id) {
+    if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; flits(startLetters); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'parcours') { laatste = id; banen(); }
+    else if (id === 'kist') openKist(); else if (id === 'verf') { drawSkins($('skins')); mode = 'menu'; camP.set(0, 0, 0); me.u.setRider(S.ruiter); show('verf'); }
+    else if (id === 'bron' && G.upgrade()) { A.play('level', 0.8); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.5; v3.set(plein.p.x, 1, plein.p.z); burst(v3, 60); hint(`Level ${S.level}! Sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller.`); drawMenu(); }
+  },
+  neem, hint, geluid: (n, v, r) => A.play(n, v, r),
+  knop(t, soort) { const b = $('doe'); b.textContent = t; b.classList.toggle('aan', !!t); b.classList.toggle('dicht', soort === 'dicht'); },
+  stap(op) { fluitje(op); if (mode === 'plein') hint(op ? 'Rijd door een poort om een spel te spelen!' : `Roep ${S.naam}, of kies een unicorn in de stal.`, 6); },
+};
+function fluitje(op) { const f = $('fluit'); f.firstElementChild.src = op ? `models/portret-${S.ruiter || 'ridder'}.jpg` : `models/kop-${S.unicorn}.jpg`; f.lastElementChild.textContent = op ? 'Afstappen' : `Roep ${S.naam}`; }
+function openKist() { const b = G.openBox(); if (!b) return; mode = 'paneel'; A.play('box', 0.9); const o = $('open'); o.classList.remove('los'); void o.offsetWidth; o.classList.add('los'); $('buit').textContent = `${b.punten} brawlpunten`; const w = buit = b.prijs; $('buit2').textContent = !w ? '' : w.soort === 'kleur' ? `Nieuwe kleur: ${w.naam}!` : `Nieuwe ${w.soort}: ${w.naam}!`; $('buitk').style.display = $('boxneem').style.display = w ? '' : 'none'; $('buitk').style.background = !w ? '' : w.soort === 'kleur' ? kleur(w.hue) : `center/cover url(models/${w.soort === 'ruiter' ? 'portret' : 'kop'}-${w.id}.jpg)`; o.classList.toggle('super', w?.soort === 'unicorn'); if (w?.soort === 'unicorn') setTimeout(() => A.play('win', 0.8), 1100); show('open'); }
 const duo = () => S.ruiterNaam ? `${S.ruiterNaam} op ${S.naam}` : S.naam;
 // ---------- eigen teken op de unicorn ----------
 let atelier = null, tekenPlek = 0, gloeit = true;
@@ -66,60 +84,71 @@ async function openAtelier() {
 }
 function sluitAtelier(bewaren) {
   if (bewaren && atelier.gewijzigd) { S.teken = { ...S.teken, [S.unicorn]: { a: atelier.doeken[0].toDataURL('image/png'), b: atelier.doeken[1].toDataURL('image/png'), gloei: gloeit } }; G.save(); A.play('level', 0.6); }
-  me.u.setRider(S.ruiter || 'ridder'); menu(); teken(); if (bewaren) me.u.cheer = 1;
+  mode = 'menu'; menu('zelfde'); teken(); if (bewaren && plein.op) me.u.cheer = 1;
 }
 // ---------- rekentafels ----------
-function zetTafel(aan) { tafel = aan; document.body.classList.toggle('tafel', aan); if (!aan) reken?.stop(); }
+function zetTafel(aan) { tafel = aan; document.body.classList.toggle('tafel', !!aan); document.body.classList.toggle('letters', aan === 'letters'); for (const k in spellen) spellen[k].stop(); reken = aan ? spellen[aan] : null; }
 function tafels() {
   const l = $('tafellijst'); l.textContent = '';
   for (const t of TAFELS) { const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('i'), nu = S.tafels.kies.includes(t), v = voortgang(t, S.tafels.kennis); b.type = 'button'; b.className = nu ? 'nu' : ''; b.setAttribute('aria-pressed', nu); b.setAttribute('aria-label', `Tafel van ${t}, ${Math.round(v * 100)} procent gekend`); n.textContent = t; p.style.setProperty('--p', v); b.append(n, p); if (v === 1) b.classList.add('vol'); b.onclick = () => { S.tafels.kies = nu ? S.tafels.kies.filter(k => k !== t) : [...S.tafels.kies, t].sort((a, c) => a - c); G.save(); A.play('crystal', 0.4, nu ? 0.8 : 1.2); tafels(); }; l.append(b); }
-  $('tafelstart').disabled = !S.tafels.kies.length; show('tafels');
+  $('tafelstart').disabled = !S.tafels.kies.length; mode = 'paneel'; show('tafels');
 }
 function startTafels() {
-  reken ||= new Rekenspel(scene, {
+  spellen.tafels ||= new Rekenspel(scene, {
     som: (t, k) => { $('som').textContent = t; $('som').className = k; },
     ster: n => [...$('tsterren').children].forEach((e, i) => { e.classList.toggle('vol', i < n); }),
-    goed: () => { me.boost = Math.max(me.boost, 6.5); A.play('crystal', 0.7, 1 + reken.sterren * 0.05); A.play('boost', 0.45, 1.2); burst(me.u.root.position, 34); },
-    fout: () => { me.v *= 0.45; me.vaart = 0; me.wob = 0.6; A.play('bump', 0.35, 1.5); },
+    goed: () => { me.boost = Math.max(me.boost, 6.5); A.play('crystal', 0.7, 1 + reken.sterren * 0.05); A.play('boost', 0.45, 1.2); burst(me.u.root.position, 34); if (reken.sterren % 3 === 1 && reken.rij.length) { A.papa('correct'); gezicht('correct'); } },
+    fout: () => { me.v *= 0.45; me.vaart = 0; me.wob = 0.6; A.play('bump', 0.35, 1.5); A.papa('retry', Math.random() < 0.6 ? 2 : 7); gezicht('retry'); },
     klaar: (meteen, lastig) => { $('som').textContent = ''; finish({ meteen, lastig }); },
   });
-  startRace(true); reken.begin(S.tafels.kies, S.tafels.kennis, S.tafels.tijd);
+  startRace('tafels'); reken.begin(S.tafels.kies, S.tafels.kennis, S.tafels.tijd);
+}
+// ---------- letters ----------
+let gezT = 0; const gezicht = k => { const g = $('gezicht'); g.src = `letters/avatar-${k}.webp`; g.classList.remove('hop'); void g.offsetWidth; g.classList.add('hop'); clearTimeout(gezT); gezT = setTimeout(() => { g.src = 'letters/avatar-idle.webp'; }, 1900); };
+let woordNu = null;
+function toonWoord(w, n, soort) {
+  if (woordNu !== w) { woordNu = w; $('foto').style.backgroundImage = w.foto ? `url(${w.foto})` : ''; $('foto').textContent = w.emoji || ''; const v = $('vakjes'); v.textContent = ''; let i = 0; for (const d of w.delen) { const r = document.createElement('div'); for (const l of d) { const e = document.createElement('i'); e.style.setProperty('--k', ['#ef5b56', '#f2a71f', '#3fae55', '#2f9ad6', '#8f57d6', '#e0569a'][(l.charCodeAt(0) * 5) % 6]); e.dataset.l = l; r.append(e); i++; } v.append(r); } $('woord').style.setProperty('--n', Math.max(...w.delen.map(d => d.length))); }
+  [...$('vakjes').querySelectorAll('i')].forEach((e, i) => { e.className = i < n ? 'vol' : i === n ? 'nu' : ''; e.textContent = i < n || i === n && soort === 'hulp' ? e.dataset.l : ''; }); $('woord').classList.toggle('af', soort === 'af'); $('woord').classList.remove('nee'); if (soort === 'fout') { void $('woord').offsetWidth; $('woord').classList.add('nee'); }
+}
+function startLetters() {
+  spellen.letters ||= new Letterspel(scene, {
+    woord: toonWoord, ster: n => [...$('tsterren').children].forEach((e, i) => { e.classList.toggle('vol', i < n); }),
+    goed: () => { me.boost = Math.max(me.boost, 3.5); A.play('crystal', 0.7, 1 + reken.k * 0.07); burst(me.u.root.position, 16); },
+    fout: () => { me.v *= 0.5; me.vaart = 0; me.wob = 0.6; A.play('bump', 0.35, 1.5); A.papa('retry', [1, 2, 3, 4, 6][Math.floor(Math.random() * 5)]); gezicht('retry'); },
+    af: () => { me.boost = Math.max(me.boost, 8); A.play('level', 0.7); burst(me.u.root.position, 50); A.papa('correct'); gezicht('correct'); },
+    klaar: (meteen, woorden) => finish({ meteen, woorden, lastig: [] }),
+  });
+  woordNu = null; startRace('letters'); reken.begin();
 }
 // ---------- eigen parcours ----------
 const MAX_BANEN = 5; let bt = null, btNr = -1;
 const tegel = (naam, pts, items, nr) => {
   const d = document.createElement('div'), c = document.createElement('canvas'), t = document.createElement('span'); d.className = 'baan' + (S.baan === nr ? ' nu' : ''); d.setAttribute('role', 'button'); d.tabIndex = 0; c.width = 330; c.height = 220; mini(c, pts, items); t.textContent = naam; d.append(c, t);
-  d.onclick = () => { S.baan = nr; G.save(); A.play('crystal', 0.5, 1.2); laadBaan(); menu(); };
-  if (nr >= 0) { const w = document.createElement('div'), a = document.createElement('button'), b = document.createElement('button'); w.className = 'bij'; a.type = b.type = 'button'; a.textContent = 'Aanpassen'; b.textContent = 'Weg'; a.onclick = e => { e.stopPropagation(); openBaan(nr); }; b.onclick = e => { e.stopPropagation(); if (!b.classList.contains('zeker')) { b.classList.add('zeker'); b.textContent = 'Zeker?'; setTimeout(() => { b.classList.remove('zeker'); b.textContent = 'Weg'; }, 2500); return; } S.banen = S.banen.filter((_, i) => i !== nr); if (S.baan === nr) S.baan = -1; else if (S.baan > nr) S.baan--; G.save(); laadBaan(); banen(); }; w.append(a, b); d.append(w); }
+  d.onclick = () => { S.baan = nr; G.save(); A.play('crystal', 0.5, 1.2); flits(startRace); };
+  if (nr >= 0) { const w = document.createElement('div'), a = document.createElement('button'), b = document.createElement('button'); w.className = 'bij'; a.type = b.type = 'button'; a.textContent = 'Aanpassen'; b.textContent = 'Weg'; a.onclick = e => { e.stopPropagation(); openBaan(nr); }; b.onclick = e => { e.stopPropagation(); if (!b.classList.contains('zeker')) { b.classList.add('zeker'); b.textContent = 'Zeker?'; setTimeout(() => { b.classList.remove('zeker'); b.textContent = 'Weg'; }, 2500); return; } S.banen = S.banen.filter((_, i) => i !== nr); if (S.baan === nr) S.baan = -1; else if (S.baan > nr) S.baan--; G.save(); banen(); }; w.append(a, b); d.append(w); }
   return d;
 };
 function banen() {
   const l = $('banenlijst'); l.textContent = ''; for (const w of ['regenboog', 'wei']) { const k = $('w' + w); k.classList.toggle('nu', S.wereld === w); k.setAttribute('aria-pressed', S.wereld === w); } l.append(tegel(S.wereld === 'wei' ? 'Weidebaan' : 'Regenboogbaan', STANDAARD.pts, STANDAARD.stunts, -1)); S.banen.forEach((b, i) => l.append(tegel(b.naam, b.pts, b.items, i)));
   if (S.banen.length < MAX_BANEN) { const n = document.createElement('button'); n.type = 'button'; n.className = 'baan leeg'; n.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Teken een nieuw parcours'; n.onclick = () => openBaan(-1); l.append(n); }
-  show('banen');
+  mode = 'paneel'; show('banen');
 }
 function openBaan(nr) { A.unlock(); btNr = nr; const b = S.banen[nr]; $('baannaam').value = b ? b.naam : `Parcours ${S.banen.length + 1}`; bt ||= new BaanTekenaar($, w => w === 'level' ? A.play('level', 0.6) : w === 'bump' ? A.play('bump', 0.25, 1.6) : A.play('crystal', 0.35, 1.3)); mode = 'baan'; show('baanteken'); bt.open(b); }
 function sluitBaan(bewaar, racen) {
   if (bewaar && bt.pts) { const b = { naam: $('baannaam').value.trim().slice(0, 18) || `Parcours ${S.banen.length + 1}`, pts: bt.pts, items: bt.items, hoog: 2 }; if (btNr >= 0) S.banen = S.banen.map((q, i) => i === btNr ? b : q); else { S.banen = [...S.banen, b]; btNr = S.banen.length - 1; } S.baan = btNr; G.save(); }
-  $('baannaam').blur(); bt.sluit(); laadBaan(); menu(); if (racen) startRace(); else if (!bewaar) banen();
+  $('baannaam').blur(); bt.sluit(); if (racen) flits(startRace); else banen();
 }
-function kies() { $('naam').classList.toggle('eerste', !S.gekozen); $('kiestekst').textContent = S.gekozen ? 'Kies je unicorn en je ruiter' : 'Kies één unicorn en één ruiter. De rest win je in een box.'; $('ruiterveld').value = S.ruiterNaam; $('naamveld').value = S.naam; drawSkins($('naamskins')); drawRiders($('naamruiters')); drawUnicorns($('naamunicorns')); show('naam'); }
-function drawMenu() {
-  $('mnaam').textContent = duo(); $('baannu').textContent = S.banen[S.baan]?.naam || (S.wereld === 'wei' ? 'Weidebaan' : 'Regenboogbaan'); $('mlevel').textContent = S.level; $('punten').textContent = S.punten;
-  const k = G.upgradeKost(S.level), max = S.level >= G.MAX_LEVEL, u = $('upgrade'); $('ukost').textContent = max ? 'Hoogste level' : `Upgrade voor ${k}`; u.disabled = max || S.punten < k; u.classList.toggle('klaar', !u.disabled);
-  $('uitleg').textContent = max ? 'Sterker kan niet.' : `Level ${S.level + 1}: sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller`;
-  $('boxn').textContent = S.boxen ? (S.boxen === 1 ? 'Je box is klaar' : `${S.boxen} boxen klaar`) : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'}`; $('box').disabled = !S.boxen; $('box').classList.toggle('klaar', !!S.boxen);
-  [...$('stippen').children].forEach((e, i) => e.classList.toggle('vol', S.boxen > 0 || i < S.inBox)); drawSkins($('skins')); drawRiders($('ruiters')); drawUnicorns($('unicorns')); $('geluid').setAttribute('aria-pressed', S.geluid); $('geluid').querySelector('.uit').style.display = S.geluid ? 'none' : '';
-}
+function kies() { mode = 'menu'; camP.set(0, 0, 0); me.u.setRider(S.ruiter || 'ridder'); $('naam').classList.toggle('eerste', !S.gekozen); $('naam').classList.toggle('later', S.gekozen); $('kiestekst').textContent = S.gekozen ? 'Hoe heten jullie?' : 'Kies één unicorn en één ruiter. De rest win je in een box.'; $('ruiterveld').value = S.ruiterNaam; $('naamveld').value = S.naam; drawSkins($('naamskins')); drawRiders($('naamruiters')); drawUnicorns($('naamunicorns')); show('naam'); }
+function drawMenu() { $('mnaam').textContent = duo(); $('punten').textContent = S.punten; $('geluid').setAttribute('aria-pressed', S.geluid); $('geluid').querySelector('.uit').style.display = S.geluid ? 'none' : ''; if (thuis) { plein.ververs(); fluitje(plein.op); } }
 // Op slot: je ziet wel wat het is. Tikken laat het kaartje schudden en de box oplichten.
-function opSlot(b) { A.unlock(); A.play('bump', 0.2, 1.6); for (const e of [b, $('boxvak')]) { e.classList.remove('nee'); void e.offsetWidth; e.classList.add('nee'); } }
+function opSlot(b) { A.unlock(); A.play('bump', 0.2, 1.6); b.classList.remove('nee'); void b.offsetWidth; b.classList.add('nee'); }
 function kaartje(k, map, nu, open, kies) {
   const b = document.createElement('button'), i = document.createElement('img'), t = document.createElement('span'); b.type = 'button'; b.className = 'ruiter' + (nu ? ' nu' : '') + (open ? '' : ' dicht'); b.setAttribute('aria-pressed', nu);
   i.src = `models/${map}-${k.id}.jpg`; i.alt = ''; i.draggable = false; t.textContent = k.naam; b.append(i, t); if (!open) { b.setAttribute('aria-disabled', true); b.setAttribute('aria-label', `${k.naam}, zit in een box`); } b.onclick = open ? kies : () => opSlot(b); return b;
 }
 function drawUnicorns(el) {
   el.textContent = '';
-  for (const k of G.UNICORNS) el.append(kaartje(k, 'kop', S.unicorn === k.id, G.openUnicorn(k.id), () => { A.unlock(); neem('unicorn', k.id); if (el.id === 'unicorns') drawMenu(); else { drawUnicorns(el); drawSkins($('naamskins')); } }));
+  for (const k of G.UNICORNS) el.append(kaartje(k, 'kop', S.unicorn === k.id, G.openUnicorn(k.id), () => { A.unlock(); neem('unicorn', k.id); drawUnicorns(el); drawSkins($('naamskins')); }));
 }
 function drawRiders(el) {
   el.textContent = '';
@@ -127,9 +156,9 @@ function drawRiders(el) {
 }
 function neem(soort, id) {
   if (soort === 'unicorn') { S.unicorn = id; me.u.setKind(id); teken(); burst(me.u.root.position, 24); A.play('crystal', 0.5, 0.9); }
-  else if (soort === 'ruiter') { S.ruiter = id; me.u.setRider(id); A.play('crystal', 0.5, 1.2); }
+  else if (soort === 'ruiter') { S.ruiter = id; if (mode !== 'plein') me.u.setRider(id); A.play('crystal', 0.5, 1.2); }
   else { S.skin = id; me.u.u.hue.value = skinHue(id); A.play('crystal', 0.5); }
-  G.save();
+  G.save(); if (mode === 'plein') fluitje(plein.op);
 }
 // Zelfde kleurdraaiing als in de unicorn zelf, zodat het bolletje klopt
 function kleur(h) { const c = G.UNICORNS.find(k => k.id === S.unicorn).basis, k = 1 / Math.sqrt(3), cs = Math.cos(h), sn = Math.sin(h), d = (c[0] + c[1] + c[2]) * k * (1 - cs) * k, x = [k * (c[2] - c[1]), k * (c[0] - c[2]), k * (c[1] - c[0])]; return `rgb(${c.map((v, i) => Math.round(T.MathUtils.clamp(v * cs + x[i] * sn + d, 0, 255))).join(',')})`; }
@@ -140,15 +169,13 @@ function drawSkins(el) {
 let buit = null;
 function ui() {
   const tap = (id, fn) => $(id).addEventListener('click', () => { A.unlock(); fn(); });
-  $('naamform').addEventListener('submit', e => { e.preventDefault(); A.unlock(); const n = $('naamveld').value.trim().slice(0, 14), rn = $('ruiterveld').value.trim().slice(0, 14); if (!rn) { $('ruiterveld').focus(); return; } if (!n) { $('naamveld').focus(); return; } S.naam = n; S.ruiterNaam = rn; $('ruiterveld').blur(); G.kiesStart(); G.save(); $('naamveld').blur(); A.playMusic('menu'); A.play('level', 0.6); me.u.cheer = 1; drawMenu(); show('menu'); });
-  tap('hernoem', kies); tap('parcours', banen); tap('banenterug', menu); for (const w of ['regenboog', 'wei']) tap('w' + w, () => { if (S.wereld === w) return; S.wereld = w; G.save(); A.play('crystal', 0.5, w === 'wei' ? 0.9 : 1.2); camP.set(0, 0, 0); laadBaan(); banen(); }); tap('baanweg', () => sluitBaan(false)); tap('baanopnieuw', () => bt.opnieuw()); tap('baanbewaar', () => sluitBaan(true)); tap('baanracen', () => sluitBaan(true, true)); tap('atelier', openAtelier); tap('tekenklaar', () => sluitAtelier(true)); tap('tekenweg', () => sluitAtelier(false));
+  $('naamform').addEventListener('submit', e => { e.preventDefault(); A.unlock(); const n = $('naamveld').value.trim().slice(0, 14), rn = $('ruiterveld').value.trim().slice(0, 14); if (!rn) { $('ruiterveld').focus(); return; } if (!n) { $('naamveld').focus(); return; } S.naam = n; S.ruiterNaam = rn; $('ruiterveld').blur(); G.kiesStart(); G.save(); $('naamveld').blur(); A.playMusic('menu'); A.play('level', 0.6); menu(plein.begonnen ? 'zelfde' : null); });
+  tap('hernoem', kies); tap('verfklaar', () => menu('zelfde')); tap('doe', () => { if (mode === 'plein' && plein.doe() === 'nee') { $('doe').classList.remove('nee'); void $('doe').offsetWidth; $('doe').classList.add('nee'); } }); tap('fluit', () => mode === 'plein' && plein.roepen()); tap('banenterug', () => menu()); for (const w of ['regenboog', 'wei']) tap('w' + w, () => { if (S.wereld === w) return; S.wereld = w; G.save(); A.play('crystal', 0.5, w === 'wei' ? 0.9 : 1.2); banen(); }); tap('baanweg', () => sluitBaan(false)); tap('baanopnieuw', () => bt.opnieuw()); tap('baanbewaar', () => sluitBaan(true)); tap('baanracen', () => sluitBaan(true, true)); tap('atelier', openAtelier); tap('tekenklaar', () => sluitAtelier(true)); tap('tekenweg', () => sluitAtelier(false));
   tap('gloei', () => { gloeit = !gloeit; me.u.u.gloei.value = gloeit ? 1 : 0; atelier.gewijzigd = true; $('gloei').setAttribute('aria-pressed', gloeit); });
   tap('origineel', () => { atelier.zet(standaard(S.unicorn)); me.u.setTeken(atelier.doeken, gloeit); });
-  tap('speel', () => startRace()); tap('nogeens', () => tafel ? startTafels() : startRace()); tap('rekenen', tafels); tap('tafelterug', menu); tap('tafelstart', startTafels); tap('naarmenu', menu); tap('stop', menu);
-  tap('upgrade', () => { if (G.upgrade()) { A.play('level', 0.8); me.u.cheer = 1; burst(me.u.root.position, 40); drawMenu(); } });
-  tap('box', () => { const b = G.openBox(); if (!b) return; A.play('box', 0.9); const o = $('open'); o.classList.remove('los'); void o.offsetWidth; o.classList.add('los'); $('buit').textContent = `${b.punten} brawlpunten`; const w = buit = b.prijs; $('buit2').textContent = !w ? '' : w.soort === 'kleur' ? `Nieuwe kleur: ${w.naam}!` : `Nieuwe ${w.soort}: ${w.naam}!`; $('buitk').style.display = $('boxneem').style.display = w ? '' : 'none'; $('buitk').style.background = !w ? '' : w.soort === 'kleur' ? kleur(w.hue) : `center/cover url(models/${w.soort === 'ruiter' ? 'portret' : 'kop'}-${w.id}.jpg)`; o.classList.toggle('super', w?.soort === 'unicorn'); if (w?.soort === 'unicorn') setTimeout(() => A.play('win', 0.8), 1100); show('open'); });
-  tap('boxneem', () => { if (buit) neem(buit.soort, buit.id); me.u.cheer = 1; drawMenu(); show('menu'); });
-  tap('boxok', () => { drawMenu(); show('menu'); });
+  tap('nogeens', () => tafel === 'tafels' ? startTafels() : tafel === 'letters' ? startLetters() : startRace()); tap('tafelterug', () => menu()); tap('tafelstart', () => flits(startTafels)); tap('naarmenu', () => flits(menu)); tap('stop', () => flits(menu));
+  tap('boxneem', () => { mode = 'plein'; if (buit) { neem(buit.soort, buit.id); if (buit.soort === 'unicorn' && !plein.op) plein.naarStal(); } me.u.setRider(plein.op ? S.ruiter : null); plein.loper.zet(S.ruiter); plein.stap(plein.op, true); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.4; drawMenu(); show('hud'); });
+  tap('boxok', () => { mode = 'plein'; drawMenu(); show('hud'); });
   tap('geluid', () => { S.geluid = !S.geluid; G.save(); A.setOn(S.geluid); drawMenu(); }); A.setOn(S.geluid);
   tap('pauze', () => pause(true)); tap('verder', () => pause(false));
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') pause(true); A.pause(document.hidden || paused); });
@@ -161,19 +188,21 @@ let losStuur = () => {};
 function controls() {
   // Het stuur luistert altijd naar de nieuwste vinger. Bij elke aanraking kijkt het of die vinger er nog is,
   // zodat een gemist 'loslaten' (veeg van de iPad, handpalm, melding) het stuur nooit kan blokkeren.
-  const z = $('stuur'), k = $('knop'), ring = $('ring'); let id = null, x0 = 0;
-  const pak = (nr, x, y) => { id = nr; x0 = x; input.x = 0; k.style.transform = ''; z.classList.add('vast'); ring.style.left = x + 'px'; ring.style.top = y - z.getBoundingClientRect().top + 'px'; };
-  const trek = x => { let d = x - x0; if (Math.abs(d) > 58) { x0 = x - Math.sign(d) * 58; d = Math.sign(d) * 58; ring.style.left = x0 + 'px'; } input.x = Math.abs(d) < 6 ? 0 : d / 58; k.style.transform = `translateX(${d}px)`; };
-  const los = losStuur = () => { id = null; input.x = 0; z.classList.remove('vast'); k.style.transform = ''; };
+  const z = $('stuur'), k = $('knop'), ring = $('ring'); let id = null, x0 = 0, y0 = 0;
+  const pak = (nr, x, y) => { id = nr; x0 = x; y0 = y; input.x = input.y = 0; k.style.transform = ''; z.classList.add('vast'); ring.style.left = x + 'px'; ring.style.top = y - z.getBoundingClientRect().top + 'px'; };
+  const trek = (x, y) => { if (thuis) { let dx = x - x0, dy = y - y0; const l = Math.hypot(dx, dy); if (l > 58) { dx *= 58 / l; dy *= 58 / l; } input.x = l < 7 ? 0 : dx / 58; input.y = l < 7 ? 0 : -dy / 58; k.style.transform = `translate(${dx}px,${dy}px)`; return; } let d = x - x0; if (Math.abs(d) > 58) { x0 = x - Math.sign(d) * 58; d = Math.sign(d) * 58; ring.style.left = x0 + 'px'; } input.x = Math.abs(d) < 6 ? 0 : d / 58; k.style.transform = `translateX(${d}px)`; };
+  const los = losStuur = () => { id = null; input.x = input.y = 0; z.classList.remove('vast'); k.style.transform = ''; };
   const zoek = e => { for (const t of e.touches) if (t.identifier === id) return t; return null; };
   z.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[e.changedTouches.length - 1]; pak(t.identifier, t.clientX, t.clientY); }, { passive: false });
-  addEventListener('touchmove', e => { if (id === null || id === 'muis') return; const t = zoek(e); if (t) trek(t.clientX); else los(); }, { passive: true, capture: true });
+  addEventListener('touchmove', e => { if (id === null || id === 'muis') return; const t = zoek(e); if (t) trek(t.clientX, t.clientY); else los(); }, { passive: true, capture: true });
   for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e => { if (id !== null && id !== 'muis' && !zoek(e)) los(); }, { passive: true, capture: true });
   z.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') pak('muis', e.clientX, e.clientY); });
-  addEventListener('pointermove', e => { if (id === 'muis') { if (e.buttons) trek(e.clientX); else los(); } }); addEventListener('pointerup', () => { if (id === 'muis') los(); });
+  addEventListener('pointermove', e => { if (id === 'muis') { if (e.buttons) trek(e.clientX, e.clientY); else los(); } }); addEventListener('pointerup', () => { if (id === 'muis') los(); });
   addEventListener('blur', los); document.addEventListener('visibilitychange', () => { if (document.hidden) { los(); if (mode === 'race') pause(true); } });
-  const hold = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); fn(); }); hold($('spring'), jump); hold($('kracht'), power);
-  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key) && mode !== 'menu') e.preventDefault(); if (e.repeat) return; input.keys[e.key.toLowerCase()] = 1; if (e.key === ' ' || e.key === 'ArrowUp') jump(); if (e.key === 'Shift' || e.key.toLowerCase() === 'e') power(); if (e.key === 'Escape') pause(!paused); });
+  const hold = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); fn(); }); hold($('spring'), () => thuis ? mode === 'plein' && plein.springen() : jump());
+  // kort tikken op iets op het plein: ernaartoe lopen
+  let tik = null; addEventListener('pointerdown', e => { tik = mode === 'plein' && (e.target.id === 'c' || z.contains(e.target)) ? [e.clientX, e.clientY, performance.now()] : null; }, true); addEventListener('pointerup', e => { if (tik && mode === 'plein' && Math.hypot(e.clientX - tik[0], e.clientY - tik[1]) < 12 && performance.now() - tik[2] < 320) plein.tik(e.clientX, e.clientY, cam); tik = null; }, true); hold($('kracht'), power);
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key) && mode !== 'menu') e.preventDefault(); if (e.repeat) return; input.keys[e.key.toLowerCase()] = 1; if (thuis) { if (mode === 'plein') { if (e.key === ' ') plein.springen(); if (e.key === 'Enter') { e.preventDefault(); $('doe').click(); } if (e.key.toLowerCase() === 'e') plein.roepen(); } return; } if (e.key === ' ' || e.key === 'ArrowUp') jump(); if (e.key === 'Shift' || e.key.toLowerCase() === 'e') power(); if (e.key === 'Escape') pause(!paused); });
   addEventListener('keyup', e => { delete input.keys[e.key.toLowerCase()]; }); addEventListener('blur', () => { input.keys = {}; });
   document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
 }
@@ -184,9 +213,9 @@ const KRACHT = { telekinese: 'Telekinese', aarde: 'Aardekracht', licht: 'Lichtma
 function burst(p, n, cols = BOW) { v1.copy(p); v1.y += 1; for (let i = 0; i < n; i++) W.spark(v1, cols[i % cols.length], 7, 0.5, 0.9, 5); }
 
 // ---------- race ----------
-function resetWorld() { for (const c of W.crystals) { c.on = true; c.dd = c.d; c.yy = c.y; c.x = 0; c.back = 0; } for (const f of W.fences) { f.hit = 0; f.lift = 0; } for (const r of W.rocks) { r.lift = 0; r.cool = 0; } if (me) { bridge.length = 0; me.power = 0; me.base = 0; me.steiger = 0; me.u.steiger = 0; lb = null; W.licht.visible = false; brug(0); } worldAnim(0); }
+function resetWorld() { if (!W.cm) return; for (const c of W.crystals) { c.on = true; c.dd = c.d; c.yy = c.y; c.x = 0; c.back = 0; } for (const f of W.fences) { f.hit = 0; f.lift = 0; } for (const r of W.rocks) { r.lift = 0; r.cool = 0; } if (me) { bridge.length = 0; me.power = 0; me.base = 0; me.steiger = 0; me.u.steiger = 0; lb = null; W.licht.visible = false; brug(0); } worldAnim(0); }
 function startRace(met = false) {
-  zetTafel(met); laadBaan();
+  zetTafel(met); thuis = false; document.body.classList.remove('thuis'); plein.weg(); hint('', 0); me.u.root.rotation.set(0, 0, 0); me.u.setRider(S.ruiter || 'ridder'); laadBaan(); W.toon(true); W.sfeer(S.wereld === 'wei');
   resetWorld(); mode = 'count'; paused = false; cd = 3.6; count = 4; Object.assign(me, { s: START - 5, d: -1.1, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, done: 0, crystals: 0, energy: 0, power: 0, ...RUST }); me.u.cheer = 0; losStuur(); bridge.length = 0; for (const k in KRACHT) $('kracht').classList.toggle(k, me.u.kind === k); $('krachttip').textContent = `${KRACHT[me.u.kind]} als de ring vol is`;
   // Tegenstanders rijden rond met wat de speler nog niet heeft: zo ziet hij het al in actie.
   const hues = G.SKINS.filter(s => s.id !== S.skin).map(s => [s.hue, Math.random() + S.skins.includes(s.id)]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
@@ -286,10 +315,11 @@ function foe(f, dt) {
 }
 function order() { return [me, ...foes].sort((a, b) => (a.done || 99) - (b.done || 99) || b.s - a.s); }
 function finish(som) {
-  me.done = ++count; const plaats = me.done, p = som ? G.tafelsKlaar(som.meteen, reken.aantal, reken.tijd) : G.raceKlaar(plaats, me.crystals); mode = 'finish'; show('leeg'); losStuur(); me.power = 0; me.energy = 0; A.play('win', 0.9); A.hooves(0, 1); if (plaats <= 3) me.u.cheer = 1; for (let i = 0; i < 3; i++) setTimeout(() => burst(me.u.root.position, 40), i * 350);
-  setTimeout(() => { if (mode !== 'finish') return; $('uitslag').textContent = som ? (som.lastig.length ? 'Goed gedaan!' : 'Alles juist!') : ['Eerste!', 'Tweede!', 'Derde!', 'Vierde'][plaats - 1]; $('winstw').textContent = som ? 'meteen juist' : 'kristallen'; $('lastig').textContent = som?.lastig.length ? `Nog eens bekijken: ${som.lastig.slice(0, 4).join(', ')}` : ''; $('uitslagnaam').textContent = som ? `${S.ruiterNaam || 'Jij'} en ${S.naam} hebben alle ${reken.aantal} sterren` : plaats === 1 ? `${S.ruiterNaam || 'Jij'} en ${S.naam} winnen de race` : `${S.ruiterNaam || 'Jij'} en ${S.naam} zijn over de finish`; $('winst').textContent = p; $('winstk').textContent = som ? som.meteen : me.crystals; $('boxtekst').textContent = S.boxen ? 'Er ligt een box klaar in het menu' : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'} tot je box`; A.playMusic('menu'); show('einde'); }, 2600);
+  me.done = ++count; const plaats = me.done, p = som ? G.oefenKlaar(som.meteen, reken.aantal, reken.tijd) : G.raceKlaar(plaats, me.crystals); mode = 'finish'; show('leeg'); losStuur(); me.power = 0; me.energy = 0; A.play('win', 0.9); if (som) setTimeout(() => A.papa('correct', 8), som.woorden ? 1500 : 900); A.hooves(0, 1); if (plaats <= 3) me.u.cheer = 1; for (let i = 0; i < 3; i++) setTimeout(() => burst(me.u.root.position, 40), i * 350);
+  setTimeout(() => { if (mode !== 'finish') return; $('uitslag').textContent = som ? (som.meteen < reken.aantal ? 'Goed gedaan!' : 'Alles juist!') : ['Eerste!', 'Tweede!', 'Derde!', 'Vierde'][plaats - 1]; $('winstw').textContent = som ? 'meteen juist' : 'kristallen'; $('lastig').textContent = som?.lastig.length ? `Nog eens bekijken: ${som.lastig.slice(0, 4).join(', ')}` : som?.woorden ? som.woorden.map(w => w.naam).join(', ') : ''; $('uitslagnaam').textContent = som?.woorden ? `${S.ruiterNaam || 'Jij'} en ${S.naam} hebben ${som.woorden.length} woorden gemaakt` : som ? `${S.ruiterNaam || 'Jij'} en ${S.naam} hebben alle ${reken.aantal} sterren` : plaats === 1 ? `${S.ruiterNaam || 'Jij'} en ${S.naam} winnen de race` : `${S.ruiterNaam || 'Jij'} en ${S.naam} zijn over de finish`; $('winst').textContent = p; $('winstk').textContent = som ? som.meteen : me.crystals; $('boxtekst').textContent = S.boxen ? 'Er staat een box klaar op het plein!' : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'} tot je box`; A.playMusic('menu'); show('einde'); }, 2600);
 }
 function worldAnim(dt) {
+  if (!W.cm) return;
   time += dt; roadTime.value = time; const pw = me && me.power > 0 && me.u.kind === 'telekinese';
   for (const f of W.fences) { const x = me ? rel(f.s, me) : 99, up = pw && x > -4 && x < reach(); f.lift += ((up ? 1 : 0) - f.lift) * Math.min(1, dt * 6); if (f.hit > 0) f.hit -= dt; f.b.forEach((p, i) => { p.position.y = (f.hit > 0 ? 0.16 : [0.42, 0.86][i]) + f.lift * (7 + i); p.position.x = f.hit > 0 ? 0.6 + i * 0.7 : 0; p.rotation.x = f.lift * Math.sin(time * 3 + i) * 0.12; }); }
   for (const k of W.rocks) { const x = me ? rel(k.s, me) : 99, up = pw && x > -4 && x < reach(), was = k.lift; k.lift += ((up ? 1 : 0) - k.lift) * Math.min(1, dt * 6); if (k.lift > 0.003 || was > 0.003) { place(k.m, k.s, k.d, k.y0 + k.lift * (6 + Math.sin(time * 2.4 + k.t) * 0.5), k.yaw + k.lift * time * 0.6); } k.m.material = up ? k.glow : k.norm; }
@@ -300,14 +330,22 @@ function pose(r, dt) {
   place(r.u.root, r.s, r.d, r.y + r.base, r.yaw, r.roll + (r.stun > 0 ? Math.sin(r.stun * 30) * 0.06 : 0)); r.u.roll = r.roll; if (r.me && r.y <= 0) r.u.root.rotateZ(T.MathUtils.clamp(rig.a * 0.011, -0.12, 0.13)); if (r.y > 0) r.u.root.rotateZ(T.MathUtils.clamp(r.vy * 0.035, -0.28, 0.3)); r.u.update(dt, r.v, r.y > 0.15 || r.vlucht ? 1 : 0);
   if (r.v > 9 && r.y < 0.3 && Math.random() < dt * (r.me ? 34 : 9)) { at(r.s - 1, f2); v1.copy(f2.p).addScaledVector(f2.r, r.d + (Math.random() - 0.5) * 0.8).addScaledVector(f2.u, 0.15); W.spark(v1, W.wei && r.boost <= 0 ? STOF[Math.floor(Math.random() * 3)] : BOW[Math.floor(Math.random() * 7)], 1.6, r.boost > 0 ? 0.6 : 0.36, 0.7, 1.8); }
 }
+// Op het plein staat de unicorn te kijk voor het naamkaartje, de verf en het tekenvel.
+const TOON = { x: 0, z: 23, yaw: 0.25 };
+const toonplek = f => { f.p.set(TOON.x, 0, TOON.z); f.t.set(Math.sin(TOON.yaw), 0, Math.cos(TOON.yaw)); f.u.set(0, 1, 0); f.r.crossVectors(f.t, f.u); return f; };
+function opPlein(dt) {
+  time += dt; roadTime.value = time; if (mode === 'plein' || mode === 'paneel' || mode === 'wacht') { const K = input.keys, kx = (K.arrowright || K.d ? 1 : 0) - (K.arrowleft || K.q || K.a ? 1 : 0), ky = (K.arrowup || K.z || K.w ? 1 : 0) - (K.arrowdown || K.s ? 1 : 0); plein.loper.root.visible = !plein.op; plein.begonnen = true; plein.update(dt, kx || input.x, ky || input.y, mode === 'plein'); plein.camera(dt, cam, setFov); A.hooves(plein.op && plein.p.v > 2 && plein.p.y < 0.05 ? 0.3 : 0, T.MathUtils.clamp(0.5 + plein.p.v / 22, 0.6, 1.2)); v3.set(plein.p.x, 0, plein.p.z); }
+  else { plein.loper.root.visible = false; plein.b.pijl.visible = false; me.u.roll = 0; me.u.root.position.set(TOON.x, 0, TOON.z); me.u.root.rotation.set(0, TOON.yaw - Math.PI / 2, 0); me.u.update(dt, 0, 0); camera(dt); v3.set(TOON.x, 0, TOON.z); }
+  me.u.u.glow.value += ((mode === 'teken' ? 0.45 : 0.3) - me.u.u.glow.value) * Math.min(1, dt * 6); strepen(0, dt); W.particles(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(v3); W.sun.position.copy(v3).add(v1.set(18, 34, 14));
+}
 function camera(dt) {
   if (mode === 'teken') {                 // van opzij, het teken midden in beeld naast het tekenvel
-    at(me.s, f1); const wide = innerWidth > innerHeight, r = document.querySelector('.atelier').getBoundingClientRect(), a = Math.sin(time * 0.7) * 0.2 + (tekenPlek ? 0.12 : -0.12), th = Math.tan(22 * Math.PI / 180);
+    toonplek(f1); const wide = innerWidth > innerHeight, r = document.querySelector('.atelier').getBoundingClientRect(), a = Math.sin(time * 0.7) * 0.2 + (tekenPlek ? 0.12 : -0.12), th = Math.tan(22 * Math.PI / 180);
     const vrij = wide ? Math.max(0.2, 1 - r.right / innerWidth) : 1, ds = T.MathUtils.clamp((me.u.kind === 'aarde' ? 2.8 : 2.5) / (2 * th * cam.aspect * vrij), 3.6, 8.5), half = th * ds, sx = wide ? -(1 - vrij) * half * cam.aspect : 0, sy = wide ? 0 : -(1 - r.top / innerHeight) * half;
     v2.copy(f1.p).addScaledVector(f1.u, 1.05); v1.copy(v2).addScaledVector(f1.r, Math.cos(a) * ds).addScaledVector(f1.t, Math.sin(a) * ds).addScaledVector(f1.u, 0.3); m4.lookAt(v1, v2, f1.u); const rt = new T.Vector3().setFromMatrixColumn(m4, 0); for (const v of [v1, v2]) v.addScaledVector(rt, sx).addScaledVector(f1.u, sy);
     if (camP.lengthSq() === 0) { camP.copy(v1); camL.copy(v2); } const k = 1 - Math.exp(-dt * 6); camP.lerp(v1, k); camL.lerp(v2, k); cam.position.copy(camP); cam.up.copy(f1.u); cam.lookAt(camL); setFov(44, 1); return;
   }
-  if (mode === 'menu') { at(me.s, f1); const a = Math.sin(time * 0.22) * 0.5 + 0.62, wide = innerWidth > innerHeight; v1.copy(f1.p).addScaledVector(f1.t, Math.cos(a) * 5.7).addScaledVector(f1.r, Math.sin(a) * 5.7).addScaledVector(f1.u, 1.9); v2.copy(f1.p).addScaledVector(f1.u, wide ? (innerHeight < 480 ? 0.6 : 1.12) : 0.3); if (wide) { m4.lookAt(v1, v2, f1.u); const rt = new T.Vector3().setFromMatrixColumn(m4, 0); v2.addScaledVector(rt, -1.25); } cam.position.copy(v1); cam.up.copy(f1.u); cam.lookAt(v2); setFov(46, 1); return; }
+  if (mode === 'menu') { toonplek(f1); const a = Math.sin(time * 0.22) * 0.5 + 0.62, wide = innerWidth > innerHeight; v1.copy(f1.p).addScaledVector(f1.t, Math.cos(a) * 5.7).addScaledVector(f1.r, Math.sin(a) * 5.7).addScaledVector(f1.u, 1.9); v2.copy(f1.p).addScaledVector(f1.u, wide ? (innerHeight < 480 ? 0.6 : 1.12) : 0.3); if (wide) { m4.lookAt(v1, v2, f1.u); const rt = new T.Vector3().setFromMatrixColumn(m4, 0); v2.addScaledVector(rt, -1.25); } cam.position.copy(v1); cam.up.copy(f1.u); cam.lookAt(v2); setFov(46, 1); return; }
   if (mode === 'finish') { at(me.s + 6, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.4 + 2.2).addScaledVector(f2.u, 2.3); at(me.s, f1); v2.copy(f1.p).addScaledVector(f1.r, me.d).addScaledVector(f1.u, 1.2); }
   else { veer(dt); at(me.s - rig.back, f2); v1.copy(f2.p).addScaledVector(f2.r, me.d * 0.72).addScaledVector(f2.u, 4.2 + (rig.back - 7.3) * 0.22 + (me.y + me.base) * 0.4); rig.zij += ((me.steiger > 0 ? 1 : 0) - rig.zij) * Math.min(1, dt * (me.steiger > 0 ? 9 : 4)); if (rig.zij > 0.01) { v1.addScaledVector(f2.r, (me.d > 0 ? -4.6 : 4.6) * rig.zij * zacht).addScaledVector(f2.t, 2.2 * rig.zij).addScaledVector(f2.u, -1.5 * rig.zij); } const zn = inZone(me.s, 4, -4); rig.kijk += ((zn ? ({ looping: 2.6, sprong: 8, kasteel: 7 }[zn.k] || 5) : 7) - rig.kijk) * Math.min(1, dt * 3.2); at(me.s + rig.kijk * (1 - rig.zij * 0.55), f1); v2.copy(f1.p).addScaledVector(f1.r, me.d * 0.55).addScaledVector(f1.u, 0.9 + (me.y + me.base) * 0.35); }
   // tijdens het aftellen zweeft de camera eerst langs de kasteelschool en zakt dan achter je unicorn
@@ -344,7 +382,7 @@ function hud(force) {
   [me, ...foes].forEach((r, i) => { $('m' + i).style.left = T.MathUtils.clamp((r.s - START) / (LEN * rondes()), 0, 1) * 100 + '%'; });
 }
 function step(dt) {
-  if (paused || !W || mode === 'baan') return; dtNow = dt;
+  if (paused || !W || mode === 'baan') return; dtNow = dt; if (thuis) { opPlein(dt); return; }
   if (mode === 'count') { cd -= dt; const n = Math.ceil(cd - 0.6); if (n !== count) { count = n; const m = $('melding'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.textContent = n > 0 ? n : 'Galop!'; A.beep(n > 0 ? 520 : 1040, n > 0 ? 0.2 : 0.5); if (n <= 0) { mode = 'race'; raceT = 0; count = 0; me.v = 6; me.boost = 5; foes.forEach(f => { f.v = 5.5; f.boost = 5; }); setTimeout(() => { if ($('melding').textContent === 'Galop!') $('melding').textContent = ''; }, 900); } } }
   if (mode === 'race' || mode === 'finish') { raceT += dt; player(dt); if (!tafel) { foes.forEach(f => foe(f, dt)); contact(dt); } if (mode === 'race') A.hooves(me.y > 0.1 ? 0 : 0.32, T.MathUtils.clamp(0.55 + me.v / 25, 0.6, 1.6)); }
   worldAnim(dt); pose(me, dt); if (mode !== 'menu' && mode !== 'teken' && !tafel) foes.forEach(f => { pose(f, dt); if (mode === 'finish') f.u.root.visible = f.u.root.position.distanceTo(cam.position) > 4.2; });
@@ -352,5 +390,5 @@ function step(dt) {
   me.aura.visible = me.power > 0 && me.u.kind === 'telekinese'; if (me.aura.visible) { me.aura.position.copy(me.u.root.position); at(me.s, f1); me.aura.position.addScaledVector(f1.u, 1.1); me.aura.scale.setScalar(2.1 + Math.sin(time * 8) * 0.08); me.aura.material.uniforms.a.value = Math.min(1, me.power * 2) * 0.9; }
   W.particles(dt); camera(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(me.u.root.position); W.sun.position.copy(me.u.root.position).add(v1.set(18, 34, 14)); if (mode === 'race') hud();
 }
-window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, startTafels, get reken() { return reken; }, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
+window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, startTafels, startLetters, get plein() { return plein; }, get thuis() { return thuis; }, get reken() { return reken; }, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
 init().catch(e => { console.error(e); window.laadFout('Het laden is mislukt.', e?.message || String(e)); });

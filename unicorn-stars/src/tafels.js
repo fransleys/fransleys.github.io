@@ -2,8 +2,8 @@
 import * as T from 'three';
 import { LEN, place, inZone } from './track.js';
 export const TAFELS = [1, 2, 3, 4, 5, 6, 7, 10], SOMMEN = 10;
-const BAAN = 3.3, KLEUR = ['#0fa79c', '#7a4be0', '#e0742a'], GOED = '#2fa84f';
-const hussel = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+export const BAAN = 3.3; const KLEUR = ['#0fa79c', '#7a4be0', '#e0742a'], GOED = '#2fa84f';
+export const hussel = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 // Foute antwoorden zijn vlakbij: een keer te veel of te weinig, of uit de tafel ernaast.
 export function opties(n, t) {
   const g = n * t, ok = v => v > 0 && v !== g, uniek = l => [...new Set(l.filter(ok))], dicht = hussel(uniek([(n + 1) * t, (n - 1) * t, n * (t + 1), n * (t - 1)])), rest = hussel(uniek([g + 1, g + 2, g - 1, g + 10]));
@@ -16,7 +16,7 @@ export function kiesSommen(kies, kennis) {
 }
 export const voortgang = (t, kennis) => { let s = 0; for (let n = 1; n <= 10; n++) s += Math.min(2, kennis[`${n}x${t}`] || 0); return s / 20; };
 
-function poorten(scene) {
+export function poorten(scene) {
   const g = new T.Group(), paal = new T.CylinderGeometry(0.17, 0.24, 3.1, 14).translate(0, 1.55, 0), bol = new T.SphereGeometry(0.34, 18, 12).translate(0, 3.2, 0), boog = new T.TorusGeometry(1.52, 0.17, 12, 28, Math.PI).rotateY(-Math.PI / 2).translate(0, 3.1, 0);
   const goud = new T.MeshStandardMaterial({ color: '#ffc93c', roughness: 0.3, metalness: 0.25, emissive: '#a86400', emissiveIntensity: 0.35 }), wit = new T.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.45 });
   for (const z of [-1.5, -0.5, 0.5, 1.5]) { const a = new T.Mesh(paal, wit), b = new T.Mesh(bol, goud); a.position.z = b.position.z = z * BAAN; a.castShadow = true; g.add(a, b); }
@@ -27,8 +27,8 @@ function poorten(scene) {
     const d = new T.Mesh(vlak, new T.MeshBasicMaterial({ map: tex, transparent: true, side: T.DoubleSide, toneMapped: false, fog: false, depthWrite: false })); d.position.z = z * BAAN; d.renderOrder = 2; g.add(b, d); return { b, d, c, tex };
   });
   g.visible = false; scene.add(g);
-  const verf = (i, getal, kleur) => { const { c, tex, b } = deuren[i], x = c.getContext('2d'); x.clearRect(0, 0, 322, 512); const v = x.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, kleur + 'e0'); v.addColorStop(0.75, kleur + 'f2'); v.addColorStop(1, kleur + '66'); x.fillStyle = v; x.fillRect(0, 0, 322, 512); x.font = `800 ${getal > 99 ? 178 : 240}px "Baloo 2", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = '#26105a'; x.strokeText(getal, 161, 262); x.fillStyle = '#fff'; x.fillText(getal, 161, 262); tex.needsUpdate = true; b.material.color.set(kleur); b.material.emissive.set(kleur); };
-  return { g, s: 0, t: 0, weg: 0, zet(s, lijst) { this.s = s; this.t = 0; this.weg = 0; lijst.forEach((v, i) => { verf(i, v, KLEUR[i]); deuren[i].d.material.opacity = 1; }); place(g, s, 0, 0); g.visible = true; }, toon(i, v) { verf(i, v, GOED); this.weg = 0.001; this.goed = i; },
+  const verf = (i, getal, kleur) => { const { c, tex, b } = deuren[i], x = c.getContext('2d'); x.clearRect(0, 0, 322, 512); const v = x.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, kleur + 'e0'); v.addColorStop(0.75, kleur + 'f2'); v.addColorStop(1, kleur + '66'); x.fillStyle = v; x.fillRect(0, 0, 322, 512); x.font = `800 ${isNaN(getal) ? 330 : getal > 99 ? 178 : 240}px "Baloo 2", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = '#26105a'; x.strokeText(getal, 161, 262); x.fillStyle = '#fff'; x.fillText(getal, 161, 262); tex.needsUpdate = true; b.material.color.set(kleur); b.material.emissive.set(kleur); };
+  return { g, s: 0, t: 0, weg: 0, zet(s, lijst, kl = KLEUR) { this.s = s; this.t = 0; this.weg = 0; lijst.forEach((v, i) => { verf(i, v, kl[i]); deuren[i].d.material.opacity = 1; }); place(g, s, 0, 0); g.visible = true; }, toon(i, v) { verf(i, v, GOED); this.weg = 0.001; this.goed = i; },
     tik(dt) { if (!g.visible) return; this.t += dt; const k = Math.min(1, this.t * 2.6), q = 1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2; g.scale.set(1, Math.max(0.01, q), 1); if (this.weg) { this.weg += dt; deuren.forEach(({ d }) => { d.material.opacity = Math.max(0, 1 - this.weg * 3); }); if (this.weg > 1.6) g.visible = false; } } };
 }
 

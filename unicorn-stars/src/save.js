@@ -66,7 +66,7 @@ export function upgrade() {
 }
 function spelKlaar(p) { state.punten += p; state.gespeeld++; state.inBox++; if (state.inBox >= 5) { state.inBox -= 5; state.boxen++; } }
 // Rekentafels tellen even goed mee als een race: 14 punten, 1 extra per som die meteen juist was, en 6 extra voor alles juist.
-export function tafelsKlaar(meteen, sommen, tijd) { const p = 14 + meteen + (meteen === sommen ? 6 : 0); state.tafels.tijd = tijd; spelKlaar(p); save(); return p; }
+export function oefenKlaar(meteen, aantal, tijd) { const p = 14 + Math.round(10 * meteen / aantal) + (meteen === aantal ? 6 : 0); if (tijd) state.tafels.tijd = tijd; spelKlaar(p); save(); return p; }
 // Na elke race: punten erbij. Na 5 spelletjes ligt er een box klaar.
 export function raceKlaar(plaats, kristallen) {
   const p = [30, 22, 16, 12][plaats - 1] + Math.floor(kristallen / 12);

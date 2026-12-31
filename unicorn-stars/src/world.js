@@ -63,8 +63,11 @@ export async function buildWorld(scene, renderer) {
   const sterG = new T.ExtrudeGeometry(sterV, { depth: 0.5, bevelEnabled: true, bevelSize: 0.14, bevelThickness: 0.14, bevelSegments: 2 }).rotateY(Math.PI / 2);
   // Alles wat van de vorm van de baan afhangt, wordt hier (opnieuw) gebouwd.
   const burcht = maakKasteel(), wei = maakWei(rnd, { boom, huis, rock: rotsL });
+  W.props = { boom, huis, rots: rotsL, burcht, wei }; W.rnd = rnd;
+  W.sfeer = groen => { sky.material.uniforms.w.value = groen ? 1 : 0; scene.environment = lucht[groen ? 1 : 0]; scene.fog.color.set(groen ? '#c4e2f7' : '#bfe0ff'); scene.fog.near = groen ? 130 : 110; scene.fog.far = groen ? 520 : 380; hemel.groundColor.set(groen ? '#9fc46a' : '#d9b8ff'); };
+  W.toon = v => { if (B) B.visible = v; };
   W.bouw = (items, groen) => {
-    W.wei = !!groen; sky.material.uniforms.w.value = groen ? 1 : 0; scene.environment = lucht[groen ? 1 : 0]; scene.fog.color.set(groen ? '#c4e2f7' : '#bfe0ff'); scene.fog.near = groen ? 130 : 110; scene.fog.far = groen ? 520 : 380; hemel.groundColor.set(groen ? '#9fc46a' : '#d9b8ff');
+    W.wei = !!groen; W.sfeer(groen);
     if (B) { scene.remove(B); B.traverse(o => { if (o.userData.eigen) { o.geometry.dispose(); if (o.userData.eigen > 1) o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }); }
     zaad = 20261; B = new T.Group(); scene.add(B); W.fences = []; W.rocks = []; W.crystals = []; W.pads = [];
     const baan = buildTrack(groen); baan.children.forEach(o => { o.userData.eigen = 2; }); B.add(baan); place(arch, START, 0, 0); place(line, START, 0, 0.03); B.add(arch, line); arch.visible = !kasteel;

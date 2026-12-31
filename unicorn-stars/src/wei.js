@@ -54,7 +54,7 @@ export function maakWei(rnd, props) {
   const steen = canvas(128, 128, (x, w, h) => { x.fillStyle = '#b9ab98'; x.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { x.fillStyle = ['#cfc2ae', '#c3b5a1', '#d8ccb9', '#b8a994'][(r * 3 + c * 5) % 4]; x.beginPath(); x.roundRect(c * 32 + (r % 2) * 16 - 14, r * 32 + 2, 28, 28, 7); x.fill(); } }); steen.repeat.set(5, 9);
   const muurM = new T.MeshStandardMaterial({ map: steen, roughness: 0.9 }), dakM = new T.MeshStandardMaterial({ color: '#d2603a', roughness: 0.7 }), raamM = new T.MeshStandardMaterial({ color: '#ffd46b', emissive: '#ffb52e', emissiveIntensity: 0.6 });
 
-  return B => {
+  const bouw = B => {
     const G = maakGrond(), eigen = m => { m.userData.eigen = 1; return m; }, tc = new T.Color(), mid = [(G.lo[0] + G.hi[0]) / 2, (G.lo[1] + G.hi[1]) / 2], half = [(G.hi[0] - G.lo[0]) / 2 + 85, (G.hi[1] - G.lo[1]) / 2 + 85];
     // het land zelf; de buitenste randen lopen uit tot bergen aan de horizon
     const nx = Math.min(170, Math.round(half[0] * 2 / 3.1)), nz = Math.min(170, Math.round(half[1] * 2 / 3.1)), rek = 9, X = [], Z = []; for (const [arr, n, c, h] of [[X, nx, mid[0], half[0]], [Z, nz, mid[1], half[1]]]) for (let i = -rek; i <= n + rek; i++) { const t = i / n * 2 - 1, o = i < 0 ? -i : i > n ? i - n : 0; arr.push(c + (o ? Math.sign(t) * (h + o * o * 6) : t * h)); }
@@ -91,4 +91,5 @@ export function maakWei(rnd, props) {
     for (const m of [palen, hz, bo, ro, gr, bl]) klaar(m); g.attributes.color.needsUpdate = true;
     return G;
   };
+  return Object.assign(bouw, { gm, plG, plM, blG, blM });
 }

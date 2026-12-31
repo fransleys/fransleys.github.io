@@ -1,4 +1,5 @@
-const names = ['race', 'menu', 'gallop', 'crystal', 'jump', 'power', 'bump', 'boost', 'win', 'box', 'level'];
+const names = ['race', 'menu', 'gallop', 'crystal', 'jump', 'power', 'bump', 'boost', 'win', 'box', 'level'], stem = { correct: [4, 4, 4, 4, 2, 2, 2, 1], retry: [0, 4, 4, 0, 2, 2, 0, 1] };
+for (const k in stem) for (let i = 1; i <= 8; i++) names.push(`papa/${k}-0${i}`);
 let ctx, master, music, gallop, track = '', want = '', on = true;
 const buf = {};
 export function unlock() {
@@ -12,6 +13,13 @@ export function setOn(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 1
 export function play(n, vol = 0.7, rate = 1) {
   if (!ctx || !buf[n]) return;
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(master); s.start();
+}
+// Papa zegt iets (de opnames uit Letterhelden); de muziek gaat dan even stiller.
+let praat = 0;
+export function papa(soort, nr) {
+  if (!ctx || ctx.currentTime < praat) return; const w = stem[soort]; if (!nr) { let r = Math.random() * w.reduce((a, b) => a + b, 0); nr = w.findIndex(x => (r -= x) <= 0) + 1 || 1; }
+  const b = buf[`papa/${soort}-0${nr}`]; if (!b) return; praat = ctx.currentTime + b.duration + 0.2; play(`papa/${soort}-0${nr}`, 1.25);
+  if (music) { const g = music.g.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0.12, ctx.currentTime, 0.05); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, praat, 0.3); }
 }
 export function playMusic(n) {
   want = n;
