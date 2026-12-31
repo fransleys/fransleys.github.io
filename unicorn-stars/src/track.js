@@ -20,9 +20,11 @@ export const kromme = pts => { const c = new T.CatmullRomCurve3(pts.map(p => new
 export function zetBaan(plan) {
   const c = kromme(plan.pts), L = c.getLength(), M = Math.round(L * 1.4), B = []; for (let i = 0; i < M; i++) B.push(c.getPointAt(i / M));
   const basis = (s, o) => { const f = ((s / L % 1) + 1) % 1 * M, i = Math.floor(f) % M; return o.lerpVectors(B[i], B[(i + 1) % M], f - Math.floor(f)); };
-  const st = [...plan.stunts].sort((a, b) => a.u - b.u).map(q => ({ k: q.k, kant: q.kant || 1, a: q.u * L, b: q.u * L + STUNT[q.k] }));
+  const st = [...plan.stunts].sort((a, b) => a.u - b.u).map(q => ({ k: q.k, kant: q.kant || 1, a: q.u * L, b: q.u * L + STUNT[q.k], g: 1 }));
+  // twee loopings kort na elkaar: de tweede gaat naar de andere kant, zodat de baan ertussen gewoon rechtdoor loopt
+  { let v = null; for (const q of st) if (q.k === 'looping') { if (v && q.a - v.b < 80) q.g = -v.g; v = q; } }
   // zijwaartse uitwijking, zodat de in- en uitgang van de looping naast elkaar liggen
-  const zij = s => { let w = 0; for (const q of st) if (q.k === 'looping') { if (s < q.a) w -= BREED / 2 * glad((s - q.a + AANLOOP) / AANLOOP); else if (s > q.b) w += BREED / 2 * glad((q.b + AANLOOP - s) / AANLOOP); } return w; };
+  const zij = s => { let w = 0; for (const q of st) if (q.k === 'looping') { if (s < q.a) w -= q.g * BREED / 2 * glad((s - q.a + AANLOOP) / AANLOOP); else if (s > q.b) w += q.g * BREED / 2 * glad((q.b + AANLOOP - s) / AANLOOP); } return w; };
   const A = new T.Vector3(), Q = new T.Vector3(), V = new T.Vector3(), R = new T.Vector3(), pad = [];
   const zet = (s, w, h, rol, soort) => {
     basis(s, A); basis(s + 0.8, Q); basis(s - 0.8, V); const t = Q.sub(V).normalize(), th = V.copy(t).setY(0).normalize(); R.crossVectors(th, Y).normalize(); const p = A.clone().addScaledVector(R, w); p.y += h;
@@ -31,7 +33,7 @@ export function zetBaan(plan) {
   let s = 0; const stap = 0.7; torens = [];
   for (const q of st) {
     for (; s < q.a - stap / 2; s += stap) zet(s, zij(s), 0, 0, '');
-    if (q.k === 'looping') for (let i = 0; i <= 160; i++) { const [x, y, h] = LUS[i]; let w = 0; for (const o of st) if (o !== q && o.k === 'looping') { const v = q.a + x; if (v < o.a) w -= BREED / 2 * glad((v - o.a + AANLOOP) / AANLOOP); else w += BREED / 2 * glad((o.b + AANLOOP - v) / AANLOOP); } zet(q.a + x, w + BREED * (glad((i / 160 - 0.1) / 0.8) - 0.5), y, h, 'looping'); }
+    if (q.k === 'looping') for (let i = 0; i <= 160; i++) { const [x, y, h] = LUS[i]; let w = 0; for (const o of st) if (o !== q && o.k === 'looping') { const v = q.a + x; if (v < o.a) w -= o.g * BREED / 2 * glad((v - o.a + AANLOOP) / AANLOOP); else w += o.g * BREED / 2 * glad((o.b + AANLOOP - v) / AANLOOP); } zet(q.a + x, w + q.g * BREED * (glad((i / 160 - 0.1) / 0.8) - 0.5), y, h, 'looping'); }
     else if (q.k === 'toren') {
       const s0 = q.a, w0 = zij(s0); basis(s0, A); basis(s0 + 0.8, Q); basis(s0 - 0.8, V); const m0 = (Q.y - V.y) / Math.max(0.1, Math.hypot(Q.x - V.x, Q.z - V.z)), th = Q.clone().sub(V).setY(0).normalize(), rr = new T.Vector3().crossVectors(th, Y).normalize().multiplyScalar(q.kant), o = A.clone().addScaledVector(rr, w0 * q.kant), n = 1100; let extra = 0;
       for (let i = 0; i <= n; i++) { const a = i / n, f = a * 4 * Math.PI, x = TR * f; extra = m0 * 18 * (1 - Math.exp(-x / 18) + Math.exp((x - TR * 4 * Math.PI) / 18)); const p = o.clone().addScaledVector(th, TR * Math.sin(f)).addScaledVector(rr, TR * (1 - Math.cos(f))); p.y += TH * (a - 0.5 * Math.sin(2 * Math.PI * a) / (2 * Math.PI)) + extra; const h = 0.6 * glad(a * 12) * glad((1 - a) * 12), naar = th.clone().multiplyScalar(-Math.sin(f)).addScaledVector(rr, Math.cos(f)); pad.push({ p, u: Y.clone().multiplyScalar(Math.cos(h)).addScaledVector(naar, Math.sin(h)), s: s0, z: 'toren' }); }
