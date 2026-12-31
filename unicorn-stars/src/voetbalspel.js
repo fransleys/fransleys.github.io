@@ -1,6 +1,6 @@
 // Voetbal, 3 tegen 3, zonder beeld: regels, bal en computerspelers. voetbal.js tekent wat hier gebeurt.
 // Het veld ligt langs x. Ploeg 0 valt aan naar +x, ploeg 1 naar -x. Er is geen buitenspel en de bal botst terug van de boord.
-export const L = 22, B = 13.5, HOEK = 4.5, DB = 3.9, DH = 3.5, DIEP = 2.7, BAL = 0.46, G = 20, ROL = 5;
+export const L = 27, B = 16.5, HOEK = 5.5, DB = 3.9, DH = 3.5, DIEP = 2.7, BAL = 0.46, G = 20, ROL = 5;
 const hyp = Math.hypot, rnd = Math.random, kl = (x, a, b) => Math.min(b, Math.max(a, x)), draai = a => Math.atan2(Math.sin(a), Math.cos(a));
 const gaus = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd()), kant = t => t ? -1 : 1;
 // afstand van punt p tot het lijnstuk a-b, en hoe ver langs het stuk
@@ -20,7 +20,7 @@ export class Spel {
   snel(p) { return (p.t ? 8.75 + 0.75 * this.druk : 9.3) * (p.t ? 1 : 1 + 0.008 * (this.niveau - 1)); }
   aftrap(t) {
     this.fase = 'aftrap'; this.ft = 1.5; this.laad = null; this.straks = null; this.traag = 1; this.traagT = 0;
-    for (const u of [0, 1]) { const s = kant(u); [[-1.4, 0], [-8, u === t ? 6 : -5.5], [-L + 3, 0]].forEach(([x, z], i) => { const p = this.ploeg(u)[i]; Object.assign(p, { x: s * (x - (u === t || i ? 0 : 4.6)), z: s * z, y: 0, vx: 0, vz: 0, vy: 0, yaw: s * Math.PI / 2, stun: 0, dash: 0, moe: 0, blind: 0, heb: 0, duik: 0, loop: 0, mik: 0, doel: { x: s * x, z: s * z } }); }); }
+    for (const u of [0, 1]) { const s = kant(u); [[-1.4, 0], [-9.5, u === t ? 7.5 : -7], [-L + 3, 0]].forEach(([x, z], i) => { const p = this.ploeg(u)[i]; Object.assign(p, { x: s * (x - (u === t || i ? 0 : 5.2)), z: s * z, y: 0, vx: 0, vz: 0, vy: 0, yaw: s * Math.PI / 2, stun: 0, dash: 0, moe: 0, blind: 0, heb: 0, duik: 0, loop: 0, mik: 0, doel: { x: s * x, z: s * z } }); }); }
     const p = this.ploeg(t)[0]; Object.assign(this.bal, { x: 0, y: BAL, z: 0, vx: 0, vy: 0, vz: 0, naar: null, los: 0, schot: null, krul: 0, van: null, laatst: null }); this.pak(p, true); this.keeper = [this.sp[2], this.sp[5]]; if (!t) this.mens = p; else this.mens = this.sp[0]; this.meld('aftrap', { t });
   }
 

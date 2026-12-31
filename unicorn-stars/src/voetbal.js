@@ -73,14 +73,14 @@ export class Voetbal {
   // Van achter je eigen doel het veld in. Vlak voor een schot zakt de camera achter je unicorn, na het schot vliegt ze mee met de bal.
   camera(dt, cam, setFov) {
     const s = this.spel, b = s.bal, l = s.laad, m = s.mens, smal = innerWidth < innerHeight; let fov = 47, k = 5, zon = 21; const S = b.schot;
-    this.fx += (klem(b.x + (b.van ? (b.van.t ? -1.5 : 1.5) : 0), -L, L - 3) - this.fx) * Math.min(1, dt * 3.4); this.fz = (this.fz || 0) + (b.z - (this.fz || 0)) * Math.min(1, dt * 3.4);
-    const ver = klem(-7 - this.fx, 0, 15) / 15; v1.set(this.fx - 14.2 - ver * 7, 9.8 + ver * 6 + (smal ? 3 : 0), this.fz * 0.6); v2.set(this.fx + 6.4 - ver * 3, 0.4, this.fz * 0.78);
+    this.fx += (klem(b.x + (b.van ? (b.van.t ? -1.5 : 1.5) : 0), -L + 7.5, L - 3) - this.fx) * Math.min(1, dt * 4.4); this.fz = (this.fz || 0) + (b.z - (this.fz || 0)) * Math.min(1, dt * 4.4);
+    const ver = klem(-6 - this.fx, 0, 15) / 15; v1.set(this.fx - 15.2 - ver * 9, 10.6 + ver * 7.2 + (smal ? 3 : 0), this.fz * 0.6); v2.set(this.fx + 6.4 - ver * 5, 0.4, this.fz * 0.78);
     if (s.fase === 'aftrap') { const w = klem((s.ft - 0.2) / 1.3, 0, 1); v1.x -= 5 * w * w; v1.y += 3 * w * w; }
     if (l?.dicht) { const dx = L - m.x, dz = l.az * 0.35 - m.z, d = hyp(dx, dz) || 1, ux = dx / d, uz = dz / d, zij = 1; v1.set(m.x - ux * 4.9 - uz * 2.3 * zij, 2.3, klem(m.z - uz * 4.9 + ux * 2.3 * zij, -B - 0.2, B + 0.2)); v2.set(L, 1.5, l.az * 0.25 + m.z * 0.1); fov = smal ? 52 : 44 - Math.min(6, l.t * 5); k = 8; zon = 12; }
     else if (s.traagT > 0 && S && !S.t && s.fase === 'spel') { v1.set(b.x - 5.2, Math.max(1.7, b.y + 0.9), b.z * 0.85 + (b.z > 0 ? -1.2 : 1.2)); v2.set(L + 0.5, 1.5, b.z * 0.6 + S.z * 0.3); fov = 46; k = 9; zon = 14; }
     else if (s.fase === 'doel' || s.fase === 'einde') { const h = this.held?.p, w = s.laatsteDoel === 0; if (this.doelT < 0.75 || !h || !w && s.fase === 'doel') { const e = s.laatsteDoel ? -1 : 1; if (s.fase === 'doel') { v1.set(e * (L - 9), 3.4, b.z * 0.4 + 4.5); v2.set(e * (L + 1), 1.4, b.z); fov = 50; k = 4; } } else { const a = this.t * 0.5; v1.set(h.x - Math.cos(a) * 5.6, 2.3, h.z + Math.sin(a) * 5.6); v2.set(h.x, 1.5, h.z); fov = 46; k = 3.4; zon = 12; } }
     if (this.camP.lengthSq() === 0) { this.camP.copy(v1); this.camL.copy(v2); } const e = 1 - Math.exp(-dt * k); this.camP.lerp(v1, e); this.camL.lerp(v2, e); cam.position.copy(this.camP); this.schud = Math.max(0, this.schud - dt); if (this.schud) cam.position.y += Math.sin(this.schud * 70) * this.schud * 0.22;
-    cam.up.set(0, 1, 0); cam.lookAt(this.camL); setFov(fov, Math.min(1, dt * 7)); this.a.thuis.visible = this.camL.x < this.camP.x || this.camP.x > -L + 3;
+    cam.up.set(0, 1, 0); cam.lookAt(this.camL); setFov(fov, Math.min(1, dt * 7)); this.a.thuis.visible = this.camL.x < this.camP.x || this.camP.x > -L + 3; { const z = this.camP.x < -L + 2 && this.camL.x > this.camP.x ? 0.42 : 1; this.zicht = (this.zicht ?? 1) + (z - (this.zicht ?? 1)) * Math.min(1, dt * 6); this.a.zicht(this.zicht); }
     if (Math.abs((this.zon || 0) - zon) > 0.5) { this.zon = zon; Object.assign(this.W.sun.shadow.camera, { left: -zon, right: zon, top: zon, bottom: -zon }); this.W.sun.shadow.camera.updateProjectionMatrix(); }
     return v3.set(l?.dicht || zon < 15 ? this.camL.x * 0.4 + m.x * 0.6 : this.fx + 3, 0, (l?.dicht ? m.z : this.fz) * 0.7);
   }
