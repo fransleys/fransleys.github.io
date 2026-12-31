@@ -51,3 +51,77 @@ export function vulling(lijn) {
   for (let s = 58; s < L - 24; s += 46) { const u = +(s / L).toFixed(4); if (!vrij(u)) continue; const k = rij[n % 6]; items.push(k === 'hek' ? { k, u } : { k, u, d: n % 4 < 2 ? 2.6 : -2.6 }); n++; }
   return items;
 }
+
+// ---------- tekenen ----------
+const BOOG = ['#ff4d6d', '#ff8a3d', '#ffc933', '#4fcf6b', '#22b8dc', '#4a6cff', '#9b55ff'];
+// Een baan van bovenaf, als regenbooglint. v zet wereldmaten om naar schermmaten.
+export function kaartVan(x, lijn, v, dik) {
+  const n = lijn.length, lint = (a, b, rand) => { for (let i = a; i < b; i++) { const q = lijn[mod(i, n)], r = lijn[mod(i + 1, n)], [x0, y0] = v(q), [x1, y1] = v(r), l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l, ny = (x1 - x0) / l, ex = (x1 - x0) / l * 0.6, ey = (y1 - y0) / l * 0.6;
+    if (rand) { x.strokeStyle = '#fff'; x.lineWidth = dik * 1.3; x.lineCap = 'butt'; x.beginPath(); x.moveTo(x0 - ex, y0 - ey); x.lineTo(x1 + ex, y1 + ey); x.stroke(); }
+    else for (let c = 0; c < 7; c++) { const o = (c - 3) / 7 * dik; x.strokeStyle = BOOG[c]; x.lineWidth = dik / 7 + 0.5; x.beginPath(); x.moveTo(x0 + nx * o - ex, y0 + ny * o - ey); x.lineTo(x1 + nx * o + ex, y1 + ny * o + ey); x.stroke(); } } };
+  // laagste stukken eerst, zodat bruggen erbovenop liggen
+  const st = 6, blok = []; for (let i = 0; i < n; i += st) blok.push(i); blok.sort((a, b) => lijn[a][2] - lijn[b][2]); const laag = Math.min(...lijn.map(q => q[2])), hoog = Math.max(...lijn.map(q => q[2]));
+  if (hoog - laag < 7) { lint(0, n, true); lint(0, n, false); } else for (const i of blok) { lint(i, i + st, true); lint(i - 1, i + st + 1, false); }
+}
+export const inbeeld = (lijn, w, h, rand) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of lijn) { a = Math.min(a, q[0]); c = Math.max(c, q[0]); b = Math.min(b, q[1]); d = Math.max(d, q[1]); } const f = Math.min((w - 2 * rand) / (c - a), (h - 2 * rand) / (d - b)), ox = w / 2 - (a + c) / 2 * f, oy = h / 2 - (b + d) / 2 * f; const v = q => [q[0] * f + ox, q[1] * f + oy]; v.f = f; v.terug = (X, Y) => [(X - ox) / f, (Y - oy) / f]; return v; };
+export function mini(c, pts, items) { const x = c.getContext('2d'), l = bovenaan(pts, 160), v = inbeeld(l, c.width, c.height, 16); x.clearRect(0, 0, c.width, c.height); kaartVan(x, l, v, 13); for (const q of items) if (STUNT[q.k]) icoon(x, q.k, ...v(l[Math.floor((q.u + STUNT[q.k] / 2 / l.L) % 1 * 160)]), 13); }
+export function icoon(x, k, X, Y, r) {
+  x.save(); x.translate(X, Y); x.scale(r / 20, r / 20); x.lineCap = x.lineJoin = 'round'; x.fillStyle = { looping: '#3a1a78', schroef: '#3a1a78', boost: '#17c7ba', hek: '#fff', rots: '#6d5a86' }[k]; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 19, 0, 7); x.fill(); if (k === 'hek') x.strokeStyle = '#7a4be0'; x.stroke(); x.lineWidth = 4;
+  if (k === 'looping') { x.strokeStyle = '#ffc93c'; x.beginPath(); x.moveTo(-12, 9); x.bezierCurveTo(6, 10, 11, 2, 9, -4); x.bezierCurveTo(6, -13, -6, -13, -9, -4); x.bezierCurveTo(-11, 2, -6, 10, 12, 9); x.stroke(); }
+  if (k === 'schroef') { x.strokeStyle = '#ffc93c'; x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40; x.lineTo(-12 + a * 24, Math.sin(a * Math.PI * 4) * 7); } x.stroke(); x.strokeStyle = '#8ff0ff'; x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40; x.lineTo(-12 + a * 24, -Math.sin(a * Math.PI * 4) * 7); } x.stroke(); }
+  if (k === 'boost') for (const o of [-7, 3]) { x.beginPath(); x.moveTo(o, -8); x.lineTo(o + 7, 0); x.lineTo(o, 8); x.stroke(); }
+  if (k === 'hek') { x.beginPath(); x.moveTo(-10, -9); x.lineTo(-10, 9); x.moveTo(10, -9); x.lineTo(10, 9); x.moveTo(-10, -4); x.lineTo(10, -4); x.moveTo(-10, 3); x.lineTo(10, 3); x.stroke(); }
+  if (k === 'rots') { x.fillStyle = '#cbbde0'; x.beginPath(); for (const [a, b] of [[-11, 7], [-9, -3], [-2, -9], [7, -6], [11, 3], [9, 8]]) x.lineTo(a, b); x.closePath(); x.fill(); x.fillStyle = '#4fcf6b'; x.beginPath(); for (const [a, b] of [[-8, -4], [-2, -9], [7, -6], [3, -3]]) x.lineTo(a, b); x.closePath(); x.fill(); }
+  x.restore();
+}
+export const GEREED = [['looping', 'Looping'], ['schroef', 'Schroef'], ['boost', 'Boost'], ['hek', 'Hek'], ['rots', 'Rots']];
+export class BaanTekenaar {
+  constructor($, geluid) {
+    this.$ = $; this.c = $('baandoek'); this.x = this.c.getContext('2d'); this.geluid = geluid; this.ruw = null; this.pts = null; this.items = []; this.gereed = 'looping'; let vinger = null;
+    const plek = e => { const r = this.c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const neer = (id, e) => { vinger = id; if (this.pts) this.tik(...plek(e)); else { this.ruw = [plek(e)]; this.zeg(''); this.teken(); } };
+    const beweeg = e => { if (this.pts || !this.ruw) return; const q = plek(e), l = this.ruw[this.ruw.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 5) { this.ruw.push(q); this.teken(); } };
+    const op = () => { vinger = null; if (!this.pts && this.ruw) this.maak(); };
+    this.c.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; if (vinger === null || ![...e.touches].some(q => q.identifier === vinger)) neer(t.identifier, t); }, { passive: false });
+    this.c.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.touches) if (t.identifier === vinger) beweeg(t); }, { passive: false });
+    for (const n of ['touchend', 'touchcancel']) this.c.addEventListener(n, e => { if (vinger !== null && ![...e.touches].some(q => q.identifier === vinger)) op(); });
+    this.c.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') neer('muis', e); }); addEventListener('pointermove', e => { if (vinger === 'muis') beweeg(e); }); addEventListener('pointerup', () => { if (vinger === 'muis') op(); });
+    for (const [k, naam] of GEREED) { const b = document.createElement('button'), i = document.createElement('canvas'), t = document.createElement('span'); b.type = 'button'; b.dataset.k = k; i.width = i.height = 88; icoon(i.getContext('2d'), k, 44, 44, 40); t.textContent = naam; b.append(i, t); b.onclick = () => { this.gereed = k; this.knoppen(); this.zeg(`Tik op de baan om een ${naam.toLowerCase()} te zetten.`); this.geluid(); }; $('stukken').append(b); }
+    addEventListener('resize', () => { if (this.open_) this.maat(); });
+  }
+  zeg(t) { this.$('baantip').textContent = t; }
+  open(b) { this.open_ = true; this.pts = b ? b.pts : null; this.items = b ? b.items.map(q => ({ ...q })) : []; this.ruw = null; this.lijn = this.pts && bovenaan(this.pts); this.maat(); this.zeg(this.pts ? 'Kies een stuk en tik op de baan. Tik op een stuk om het weg te halen.' : 'Teken met je vinger een groot rondje.'); this.knoppen(); }
+  sluit() { this.open_ = false; }
+  opnieuw() { this.pts = this.ruw = null; this.items = []; this.zeg('Teken met je vinger een groot rondje.'); this.knoppen(); this.teken(); }
+  maat() { const r = this.c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (!r.width) return; this.c.width = r.width * d; this.c.height = r.height * d; this.d = d; this.w = r.width; this.h = r.height; if (this.lijn) this.v = inbeeld(this.lijn, this.w, this.h, 46); this.teken(); }
+  maak() {
+    const p = maakPlan(this.ruw, this.w); this.ruw = null;
+    if (!p) { this.zeg('Dat is te klein. Teken een groter rondje.'); this.teken(); return; } if (p.fout) { this.zeg('Je baan gaat te vaak over zichzelf. Probeer het iets eenvoudiger.'); this.teken(); return; }
+    this.pts = p; this.lijn = bovenaan(p); this.v = inbeeld(this.lijn, this.w, this.h, 46); this.items = vulling(this.lijn); this.geluid('level'); this.zeg('Mooi! Kies een stuk en tik op de baan. Tik op een stuk om het weg te halen.'); this.knoppen(); this.teken();
+  }
+  knoppen() { for (const b of this.$('stukken').children) { b.classList.toggle('nu', b.dataset.k === this.gereed); b.disabled = !this.pts; } for (const i of ['baanracen', 'baanbewaar', 'baanopnieuw']) this.$(i).disabled = !this.pts; }
+  waar(q) { const n = this.lijn.length, u = STUNT[q.k] ? q.u + STUNT[q.k] / 2 / this.lijn.L : q.u, i = Math.floor(mod(u, 1) * n), a = this.lijn[i], b = this.lijn[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = q.d || 0; return this.v([a[0] - (b[1] - a[1]) / l * d, a[1] + (b[0] - a[0]) / l * d]); }
+  tik(X, Y) {
+    let best = null, bd = 24; for (const q of this.items) { const [a, b] = this.waar(q), d = Math.hypot(a - X, b - Y); if (d < bd) { bd = d; best = q; } }
+    if (best) { this.items.splice(this.items.indexOf(best), 1); this.geluid('bump'); this.zeg('Weg! Tik ergens anders om er een te zetten.'); this.teken(); return; }
+    let bi = 0, md = 1e9; const n = this.lijn.length; this.lijn.forEach((q, i) => { const [a, b] = this.v(q), d = Math.hypot(a - X, b - Y); if (d < md) { md = d; bi = i; } }); if (md > 44) { this.zeg('Tik op de baan zelf.'); return; }
+    const k = this.gereed, u = bi / n;
+    if (STUNT[k]) {
+      const st = this.items.filter(q => STUNT[q.k]); if (st.length >= 4) { this.zeg('Vier stunts is het maximum. Haal er eerst een weg.'); return; }
+      const p = plekStunt(k, u, this.lijn, st, 0.16); if (p === null) { this.zeg('Hier is te weinig plaats. Zoek een recht stuk.'); this.geluid('bump'); return; } this.items.push({ k, u: p });
+    } else {
+      if (this.items.length >= 40) { this.zeg('Je baan zit vol. Haal eerst iets weg.'); return; } const m = u * this.lijn.L; if (m < 40 || m > this.lijn.L - 10) { this.zeg('Zo dicht bij de start kan niets staan.'); this.geluid('bump'); return; }
+      const a = this.lijn[bi], b = this.lijn[(bi + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, [wx, wy] = this.v.terug(X, Y), d = ((wx - a[0]) * -(b[1] - a[1]) + (wy - a[1]) * (b[0] - a[0])) / l; this.items.push(k === 'hek' ? { k, u: +u.toFixed(4) } : { k, u: +u.toFixed(4), d: +T.MathUtils.clamp(d, -3.2, 3.2).toFixed(1) });
+    }
+    this.geluid(); this.zeg(''); this.teken();
+  }
+  teken() {
+    const x = this.x, d = this.d || 1; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, this.w, this.h);
+    if (this.pts) {
+      kaartVan(x, this.lijn, this.v, Math.max(17, 10 * this.v.f)); const n = this.lijn.length, i = Math.round(12 / this.lijn.L * n), a = this.v(this.lijn[i]), b = this.v(this.lijn[i + 1]);
+      x.save(); x.translate(...a); x.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) { x.fillStyle = (r + c) % 2 ? '#fff' : '#2b1a52'; x.fillRect(r * 6 - 6, c * 5 - 15, 6, 5); } x.fillStyle = '#fff'; x.beginPath(); x.moveTo(14, -8); x.lineTo(28, 0); x.lineTo(14, 8); x.fill(); x.restore();
+      for (const q of this.items) icoon(x, q.k, ...this.waar(q), STUNT[q.k] ? 23 : 17);
+    } else if (this.ruw) { x.lineCap = x.lineJoin = 'round'; for (const [w, c] of [[20, '#fff'], [13, '#a874ff']]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); this.ruw.forEach(q => x.lineTo(...q)); x.stroke(); } }
+    else { x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 6; x.setLineDash([4, 18]); x.lineCap = 'round'; x.beginPath(); x.ellipse(this.w / 2, this.h / 2, this.w * 0.36, this.h * 0.34, 0, 0, 7); x.stroke(); x.setLineDash([]); }
+  }
+}

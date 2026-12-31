@@ -5,8 +5,9 @@ import { buildWorld, START } from './world.js';
 import { maakRenderer, opVoortgang } from './laden.js';
 import * as A from './audio.js';
 import * as G from './save.js';
+import { BaanTekenaar, mini } from './baan.js';
 import { TekenScherm, standaard, uitTekst } from './teken.js';
-const $ = id => document.getElementById(id), S = G.state, rondes = () => LEN > 1120 ? 1 : 2, eind = () => START + LEN * rondes(), NEED = 12, SPRONG = 10.4;
+const $ = id => document.getElementById(id), S = G.state, rondes = () => LEN > 980 ? 1 : 2, eind = () => START + LEN * rondes(), NEED = 12, SPRONG = 10.4;
 const FOES = [{ naam: 'Storm', lane: -3.3 }, { naam: 'Pip', lane: 1.1 }, { naam: 'Saffier', lane: 3.3 }];
 const BOW = ['#ff6b81', '#ffb13d', '#ffe45c', '#6fe08a', '#4fd6ee', '#7d95ff', '#c78bff'];
 let R, scene, cam, W, me, foes = [], mode = 'load', time = 0, paused = false, count = 0, cd = 0, shake = 0;
@@ -63,9 +64,27 @@ function sluitAtelier(bewaren) {
   if (bewaren && atelier.gewijzigd) { S.teken = { ...S.teken, [S.unicorn]: { a: atelier.doeken[0].toDataURL('image/png'), b: atelier.doeken[1].toDataURL('image/png'), gloei: gloeit } }; G.save(); A.play('level', 0.6); }
   me.u.setRider(S.ruiter || 'ridder'); menu(); teken(); if (bewaren) me.u.cheer = 1;
 }
+// ---------- eigen parcours ----------
+const MAX_BANEN = 5; let bt = null, btNr = -1;
+const tegel = (naam, pts, items, nr) => {
+  const d = document.createElement('div'), c = document.createElement('canvas'), t = document.createElement('span'); d.className = 'baan' + (S.baan === nr ? ' nu' : ''); d.setAttribute('role', 'button'); d.tabIndex = 0; c.width = 330; c.height = 220; mini(c, pts, items); t.textContent = naam; d.append(c, t);
+  d.onclick = () => { S.baan = nr; G.save(); A.play('crystal', 0.5, 1.2); laadBaan(); menu(); };
+  if (nr >= 0) { const w = document.createElement('div'), a = document.createElement('button'), b = document.createElement('button'); w.className = 'bij'; a.type = b.type = 'button'; a.textContent = 'Aanpassen'; b.textContent = 'Weg'; a.onclick = e => { e.stopPropagation(); openBaan(nr); }; b.onclick = e => { e.stopPropagation(); if (!b.classList.contains('zeker')) { b.classList.add('zeker'); b.textContent = 'Zeker?'; setTimeout(() => { b.classList.remove('zeker'); b.textContent = 'Weg'; }, 2500); return; } S.banen = S.banen.filter((_, i) => i !== nr); if (S.baan === nr) S.baan = -1; else if (S.baan > nr) S.baan--; G.save(); laadBaan(); banen(); }; w.append(a, b); d.append(w); }
+  return d;
+};
+function banen() {
+  const l = $('banenlijst'); l.textContent = ''; l.append(tegel('Regenboogbaan', STANDAARD.pts, STANDAARD.stunts, -1)); S.banen.forEach((b, i) => l.append(tegel(b.naam, b.pts, b.items, i)));
+  if (S.banen.length < MAX_BANEN) { const n = document.createElement('button'); n.type = 'button'; n.className = 'baan leeg'; n.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Teken een nieuw parcours'; n.onclick = () => openBaan(-1); l.append(n); }
+  show('banen');
+}
+function openBaan(nr) { A.unlock(); btNr = nr; const b = S.banen[nr]; $('baannaam').value = b ? b.naam : `Parcours ${S.banen.length + 1}`; bt ||= new BaanTekenaar($, w => w === 'level' ? A.play('level', 0.6) : w === 'bump' ? A.play('bump', 0.25, 1.6) : A.play('crystal', 0.35, 1.3)); mode = 'baan'; show('baanteken'); bt.open(b); }
+function sluitBaan(bewaar, racen) {
+  if (bewaar && bt.pts) { const b = { naam: $('baannaam').value.trim().slice(0, 18) || `Parcours ${S.banen.length + 1}`, pts: bt.pts, items: bt.items }; if (btNr >= 0) S.banen = S.banen.map((q, i) => i === btNr ? b : q); else { S.banen = [...S.banen, b]; btNr = S.banen.length - 1; } S.baan = btNr; G.save(); }
+  $('baannaam').blur(); bt.sluit(); laadBaan(); menu(); if (racen) startRace(); else if (!bewaar) banen();
+}
 function kies() { $('naam').classList.toggle('eerste', !S.gekozen); $('kiestekst').textContent = S.gekozen ? 'Kies je unicorn en je ruiter' : 'Kies één unicorn en één ruiter. De rest win je in een box.'; $('ruiterveld').value = S.ruiterNaam; $('naamveld').value = S.naam; drawSkins($('naamskins')); drawRiders($('naamruiters')); drawUnicorns($('naamunicorns')); show('naam'); }
 function drawMenu() {
-  $('mnaam').textContent = duo(); $('mlevel').textContent = S.level; $('punten').textContent = S.punten;
+  $('mnaam').textContent = duo(); $('baannu').textContent = S.banen[S.baan]?.naam || 'Regenboogbaan'; $('mlevel').textContent = S.level; $('punten').textContent = S.punten;
   const k = G.upgradeKost(S.level), max = S.level >= G.MAX_LEVEL, u = $('upgrade'); $('ukost').textContent = max ? 'Hoogste level' : `Upgrade voor ${k}`; u.disabled = max || S.punten < k; u.classList.toggle('klaar', !u.disabled);
   $('uitleg').textContent = max ? 'Sterker kan niet.' : `Level ${S.level + 1}: sterkere ${S.unicorn === 'aarde' ? 'aardekracht' : 'telekinese'} en 2% sneller`;
   $('boxn').textContent = S.boxen ? (S.boxen === 1 ? 'Je box is klaar' : `${S.boxen} boxen klaar`) : `Nog ${5 - S.inBox} ${5 - S.inBox === 1 ? 'spelletje' : 'spelletjes'}`; $('box').disabled = !S.boxen; $('box').classList.toggle('klaar', !!S.boxen);
@@ -101,7 +120,7 @@ let buit = null;
 function ui() {
   const tap = (id, fn) => $(id).addEventListener('click', () => { A.unlock(); fn(); });
   $('naamform').addEventListener('submit', e => { e.preventDefault(); A.unlock(); const n = $('naamveld').value.trim().slice(0, 14), rn = $('ruiterveld').value.trim().slice(0, 14); if (!rn) { $('ruiterveld').focus(); return; } if (!n) { $('naamveld').focus(); return; } S.naam = n; S.ruiterNaam = rn; $('ruiterveld').blur(); G.kiesStart(); G.save(); $('naamveld').blur(); A.playMusic('menu'); A.play('level', 0.6); me.u.cheer = 1; drawMenu(); show('menu'); });
-  tap('hernoem', kies); tap('atelier', openAtelier); tap('tekenklaar', () => sluitAtelier(true)); tap('tekenweg', () => sluitAtelier(false));
+  tap('hernoem', kies); tap('parcours', banen); tap('banenterug', menu); tap('baanweg', () => sluitBaan(false)); tap('baanopnieuw', () => bt.opnieuw()); tap('baanbewaar', () => sluitBaan(true)); tap('baanracen', () => sluitBaan(true, true)); tap('atelier', openAtelier); tap('tekenklaar', () => sluitAtelier(true)); tap('tekenweg', () => sluitAtelier(false));
   tap('gloei', () => { gloeit = !gloeit; me.u.u.gloei.value = gloeit ? 1 : 0; atelier.gewijzigd = true; $('gloei').setAttribute('aria-pressed', gloeit); });
   tap('origineel', () => { atelier.zet(standaard(S.unicorn)); me.u.setTeken(atelier.doeken, gloeit); });
   tap('speel', startRace); tap('nogeens', startRace); tap('naarmenu', menu); tap('stop', menu);
@@ -286,7 +305,7 @@ function hud(force) {
   [me, ...foes].forEach((r, i) => { $('m' + i).style.left = T.MathUtils.clamp((r.s - START) / (LEN * rondes()), 0, 1) * 100 + '%'; });
 }
 function step(dt) {
-  if (paused || !W) return; dtNow = dt;
+  if (paused || !W || mode === 'baan') return; dtNow = dt;
   if (mode === 'count') { cd -= dt; const n = Math.ceil(cd - 0.6); if (n !== count) { count = n; const m = $('melding'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.textContent = n > 0 ? n : 'Galop!'; A.beep(n > 0 ? 520 : 1040, n > 0 ? 0.2 : 0.5); if (n <= 0) { mode = 'race'; raceT = 0; count = 0; me.v = 6; me.boost = 5; foes.forEach(f => { f.v = 5.5; f.boost = 5; }); setTimeout(() => { if ($('melding').textContent === 'Galop!') $('melding').textContent = ''; }, 900); } } }
   if (mode === 'race' || mode === 'finish') { raceT += dt; player(dt); foes.forEach(f => foe(f, dt)); contact(dt); if (mode === 'race') A.hooves(me.y > 0.1 ? 0 : 0.32, T.MathUtils.clamp(0.55 + me.v / 25, 0.6, 1.6)); }
   worldAnim(dt); pose(me, dt); if (mode !== 'menu' && mode !== 'teken') foes.forEach(f => { pose(f, dt); if (mode === 'finish') f.u.root.visible = f.u.root.position.distanceTo(cam.position) > 4.2; });

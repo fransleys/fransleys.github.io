@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Unicorn Stars</title>
-<meta name="claude:search" content="Een 3D-racespel met een unicorn op een regenboogbaan tussen zwevende eilanden. Je tekent een eigen teken op je unicorn, kiest een ridder, ninja of astronaut als ruiter en wint de andere ruiters, kleuren en unicorn uit de box, stuurt met je duim, springt over hindernissen en tilt rotsen op met telekinese. Je verdient brawlpunten, upgradet je unicorn tot level 14 en opent na elke 5 spelletjes een box. Kartrace, kinderspel, iPad.">
+<meta name="claude:search" content="Een 3D-racespel met een unicorn op een regenboogbaan tussen zwevende eilanden. Je tekent een eigen teken op je unicorn, kiest een ridder, ninja of astronaut als ruiter en wint de andere ruiters, kleuren en unicorn uit de box, stuurt met je duim, springt over hindernissen en tilt rotsen op met telekinese. Je verdient brawlpunten, upgradet je unicorn tot level 14 en opent na elke 5 spelletjes een box. Je racet door een looping en een schroevendraaier en tekent met je vinger je eigen parcours. Kartrace, kinderspel, iPad.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -72,9 +72,9 @@ if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElemen
 .vak b{font-size:24px;font-weight:800;line-height:1.05}.vak p{margin:0;font-size:16px;font-weight:600;color:#dccfff}
 .vak button{min-height:48px;border-radius:14px;padding:4px 14px;font-weight:800;font-size:18px;background:#5c3aa8;color:#cbbcf0}.vak button.klaar{background:var(--geel);color:#4a2500;box-shadow:0 4px 0 var(--oranje)}.vak button:disabled{cursor:default}
 #stippen{display:flex;gap:7px}#stippen i{height:14px;flex:1;border-radius:7px;background:#5c3aa8}#stippen i.vol{background:var(--teal)}
-#speel{font-size:38px;padding:10px 44px;border-radius:26px;min-width:200px}
+.gas{display:grid;gap:14px;grid-template-rows:auto 1fr}#parcours{font-size:18px;min-height:48px;padding:4px 14px;display:flex;align-items:center;justify-content:center;gap:8px;max-width:240px}#parcours svg{width:24px;flex:none}#parcours span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#speel{font-size:38px;padding:10px 44px;border-radius:26px;min-width:200px}
 @media(max-width:700px),(max-height:480px){.onder{gap:10px}.vak{padding:10px 12px;border-radius:18px}.vak b{font-size:19px}.vak p{font-size:14px}.naamrij{font-size:26px;margin-top:8px}.skin{width:44px;height:44px}#speel{font-size:28px;padding:8px 26px;min-width:0}h1{font-size:clamp(36px,7vw,60px)}}
-@media(max-width:600px) and (orientation:portrait){.onder{grid-template-columns:1fr 1fr}#speel{grid-column:1/-1}.links{width:auto}}
+@media(max-width:600px) and (orientation:portrait){.onder{grid-template-columns:1fr 1fr}.gas{grid-column:1/-1}#parcours{max-width:none}.links{width:auto}}
 </style>
 <section class="scherm" id="menu">
   <div class="boven">
@@ -87,7 +87,7 @@ if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElemen
   <div class="onder">
     <div class="vak"><b>Level <span id="mlevel">1</span></b><p id="uitleg"></p><button id="upgrade" type="button"><span id="ukost"></span></button></div>
     <div class="vak" id="boxvak"><b>Box</b><div id="stippen"><i></i><i></i><i></i><i></i><i></i></div><button id="box" type="button"><span id="boxn"></span></button></div>
-    <button class="knop" id="speel" type="button">Race</button>
+    <div class="gas"><button class="knop zacht" id="parcours" type="button" aria-label="Parcours kiezen of tekenen"><svg viewBox="0 0 24 24" fill="none" stroke="#7a4be0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h9a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h6M19 9V3l-4 1.8"/></svg><span id="baannu"></span></button><button class="knop" id="speel" type="button">Race</button></div>
   </div>
 </section>
 
@@ -127,6 +127,23 @@ if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElemen
 <div class="hulp"><div id="verven"></div><div id="vormen"></div><div class="rijtje"><button type="button" data-w="9" aria-label="Dun"><i style="width:8px;height:8px"></i></button><button type="button" data-w="18" aria-label="Middel"><i style="width:15px;height:15px"></i></button><button type="button" data-w="34" aria-label="Dik"><i style="width:25px;height:25px"></i></button></div>
 <div class="rijtje"><button type="button" id="pen" data-s="pen">Pen</button><button type="button" id="gum" data-s="gum">Gom</button><button type="button" id="terug">Terug</button></div><div class="rijtje"><button type="button" id="wis">Leeg</button><button type="button" id="origineel">Herstel</button><button type="button" id="gloei" aria-pressed="true">Gloeit</button></div>
 <div class="rijtje"><button class="knop zacht" id="tekenweg" type="button">Annuleer</button><button class="knop" id="tekenklaar" type="button">Klaar</button></div></div></div></section>
+<style>
+#banen .kaart{width:min(820px,100%);gap:16px}#banenlijst{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:14px;width:100%}
+.baan{position:relative;background:#5c3aa8;border-radius:22px;padding:10px;display:grid;gap:4px;color:#fff;font-weight:800;font-size:18px;border:5px solid transparent;text-align:center;cursor:pointer}.baan.nu{border-color:var(--geel)}.baan canvas{width:100%;aspect-ratio:3/2;display:block;border-radius:14px;background:linear-gradient(#6fb4ff,#ffd9e8)}
+.baan .bij{display:grid;grid-template-columns:1.5fr 1fr;gap:6px}.baan .bij button{min-height:44px;border-radius:12px;background:#fff;color:var(--paars);font-weight:800;font-size:15px;padding:0 4px}.baan .bij .zeker{background:#ff4d6d;color:#fff}
+.baan.leeg{border:4px dashed rgba(255,255,255,.55);background:none;place-content:center;min-height:150px;font-size:20px}.baan.leeg svg{width:46px;margin:0 auto}
+#baanteken{padding:0;display:none;background:linear-gradient(#4a8ff0,#a9dcff 60%,#ffe0ea)}#baanteken.aan{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.bkop{display:flex;gap:12px;align-items:center;padding:calc(14px + var(--t)) calc(16px + var(--r)) 0 calc(16px + var(--l))}.bkop .nv{width:min(250px,34vw);flex:none;box-shadow:0 4px 0 rgba(38,16,90,.2)}#baantip{margin:0;flex:1;color:var(--diep);font-size:19px;line-height:1.15}
+#baandoek{width:100%;height:100%;display:block;touch-action:none}
+.bvoet{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--paars);border-radius:28px 28px 0 0;padding:12px calc(16px + var(--r)) calc(12px + var(--b)) calc(16px + var(--l))}
+#stukken{display:flex;gap:8px}#stukken button{width:78px;background:#5c3aa8;color:#e6dcff;border-radius:16px;padding:6px 2px;display:grid;justify-items:center;gap:1px;font-weight:800;font-size:15px}#stukken canvas{width:42px;height:42px}#stukken .nu{background:var(--geel);color:#4a2500}#stukken button:disabled,.bvoet .knop:disabled{opacity:.4}
+.bknop{display:flex;gap:10px}.bknop .knop{padding:8px 18px;font-size:20px}
+@media(max-width:900px){.bvoet{flex-direction:column;align-items:stretch}#stukken{justify-content:center}.bknop{justify-content:center;flex-wrap:wrap}}
+@media(max-height:480px){.bvoet{flex-direction:row;align-items:center;padding-top:7px;padding-bottom:calc(7px + var(--b));border-radius:18px 18px 0 0;gap:8px}#stukken{gap:5px}#stukken button{width:56px;font-size:12px;padding:3px 0}#stukken canvas{width:28px;height:28px}.bknop{gap:6px;flex-wrap:nowrap}.bknop .knop{min-height:44px;font-size:15px;padding:4px 11px}.bkop{padding-top:8px}#baantip{font-size:15px}#banenlijst{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.baan{font-size:15px;padding:7px}.baan .bij button{font-size:13px;min-height:38px}.baan.leeg{min-height:110px;font-size:16px}#banen .kaart{padding:14px 18px;gap:10px}#banen h2{font-size:26px}}
+</style>
+<section class="scherm midden" id="banen"><div class="kaart"><h2>Kies je parcours</h2><div id="banenlijst"></div><button class="knop zacht" id="banenterug" type="button">Terug</button></div></section>
+<section class="scherm" id="baanteken"><div class="bkop"><input id="baannaam" class="nv" maxlength="18" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Naam van je parcours"><p id="baantip" aria-live="polite"></p></div><canvas id="baandoek" aria-label="Tekenvel voor je parcours"></canvas>
+<div class="bvoet"><div id="stukken"></div><div class="bknop"><button class="knop zacht" id="baanweg" type="button">Annuleer</button><button class="knop zacht" id="baanopnieuw" type="button">Opnieuw</button><button class="knop zacht" id="baanbewaar" type="button">Bewaar</button><button class="knop" id="baanracen" type="button">Racen!</button></div></div></section>
 <section class="scherm midden" id="open"><div class="kaart"><svg class="kist" viewBox="0 0 160 150" aria-hidden="true"><g class="licht"><path d="M80 66 20 -10h30zM80 66 66 -24h28zM80 66 110 -10h30z" fill="#ffe89a"/></g><g class="deksel"><path d="M16 62V48q0-26 26-26h76q26 0 26 26v14z" fill="#17c7ba"/><path d="M66 22h28v40H66z" fill="#ffc93c"/></g><path d="M16 62h128v66q0 12-12 12H28q-12 0-12-12z" fill="#0fa79c"/><path d="M66 62h28v78H66z" fill="#ffc93c"/><path d="M80 76 94 92 80 122 66 92z" fill="#a874ff"/><path d="M80 76 94 92H66z" fill="#d3b5ff"/></svg><div class="buit"><div class="groot"><span id="buit"></span></div><p id="buit2" style="font-size:24px;color:#fff"></p><i id="buitk"></i></div><div class="rij"><button class="knop" id="boxneem" type="button">Meteen gebruiken</button><button class="knop zacht" id="boxok" type="button">Top</button></div></div></section>
 <section class="scherm midden" id="einde"><div class="kaart"><h2 id="uitslag" style="font-size:56px;color:var(--geel)"></h2><p id="uitslagnaam" style="color:#fff;font-size:22px"></p><div class="rij" style="gap:26px"><div><div class="groot">+<span id="winst"></span></div><p>brawlpunten</p></div><div><div class="groot" style="color:#d3b5ff"><span id="winstk"></span></div><p>kristallen</p></div></div><p id="boxtekst"></p><div class="rij"><button class="knop" id="nogeens" type="button">Nog eens</button><button class="knop zacht" id="naarmenu" type="button">Menu</button></div></div></section>
 
@@ -160,7 +177,7 @@ if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElemen
 </div>
 <section class="scherm midden" id="pauzescherm" style="padding-top:20px"><div class="kaart"><h2>Pauze</h2><p id="ziel"></p><button class="knop" id="verder" type="button">Verder</button><button class="knop zacht" id="stop" type="button">Stoppen</button></div></section>
 
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./src/audio.js":"./src/audio.js?v=00a31b61","./src/baan.js":"./src/baan.js?v=00a31b61","./src/laden.js":"./src/laden.js?v=00a31b61","./src/main.js":"./src/main.js?v=00a31b61","./src/save.js":"./src/save.js?v=00a31b61","./src/teken.js":"./src/teken.js?v=00a31b61","./src/track.js":"./src/track.js?v=00a31b61","./src/unicorn.js":"./src/unicorn.js?v=00a31b61","./src/world.js":"./src/world.js?v=00a31b61"}}</script>
-<script type="module" src="src/main.js?v=00a31b61"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./src/audio.js":"./src/audio.js?v=a5aee2ce","./src/baan.js":"./src/baan.js?v=a5aee2ce","./src/laden.js":"./src/laden.js?v=a5aee2ce","./src/main.js":"./src/main.js?v=a5aee2ce","./src/save.js":"./src/save.js?v=a5aee2ce","./src/teken.js":"./src/teken.js?v=a5aee2ce","./src/track.js":"./src/track.js?v=a5aee2ce","./src/unicorn.js":"./src/unicorn.js?v=a5aee2ce","./src/world.js":"./src/world.js?v=a5aee2ce"}}</script>
+<script type="module" src="src/main.js?v=a5aee2ce"></script>
 </body>
 </html>
