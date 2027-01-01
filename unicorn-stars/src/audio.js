@@ -7,8 +7,8 @@ export function unlock() {
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
   ctx = new C(); master = ctx.createGain(); master.gain.value = on ? 1 : 0; master.connect(ctx.destination);
   ctx.resume().catch(() => {});
-  for (const n of names) fetch(`audio/${n}.mp3`).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).then(b => { buf[n] = b; if (n === want) playMusic(n); }).catch(() => {});
-  if (want) playMusic(want);
+  for (const n of names) fetch(`audio/${n}.mp3`).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).then(b => { buf[n] = b; if (n === want) begin(n); }).catch(() => {});
+  if (want) begin(want);
 }
 export function setOn(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05); }
 export function play(n, vol = 0.7, rate = 1) {
@@ -22,17 +22,24 @@ export function papa(soort, nr) {
   const b = buf[`papa/${soort}-0${nr}`]; if (!b) return; praat = ctx.currentTime + b.duration + 0.2; play(`papa/${soort}-0${nr}`, 1.25);
   if (music) { const g = music.g.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0.12, ctx.currentTime, 0.05); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, praat, 0.3); }
 }
-// Liedjes die maar soms nodig zijn, worden pas opgehaald als ze moeten spelen. Lukt dat niet, dan klinkt het gewone lied.
-const bezig = {};
-function haal(n) { if (bezig[n] || names.includes(n)) return; bezig[n] = 1; fetch(`audio/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => ctx.decodeAudioData(a)).then(b => { buf[n] = b; if (want === n) playMusic(n); }).catch(() => { bezig[n] = 0; if (want === n) playMusic('menu'); }); }
-export function playMusic(n) {
-  want = n;
-  if (!ctx || track === n) return; if (!buf[n]) { haal(n); return; }
-  if (music) { const m = music; m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.25); m.s.stop(ctx.currentTime + 1.5); }
-  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[n]; s.loop = true;
+// ---------- muziek ----------
+// Op het plein: eerst één keer het lied met de namen, daarna de nummers zonder tekst door elkaar. Pas na zes nummers komt het lied nog eens terug.
+const PLEIN = ['plein-1', 'plein-2', 'plein-3'], bezig = {}, stuk = {}; let lijst = false, zang = '', rij = [], sinds = 0;
+// Liedjes die maar soms nodig zijn, worden pas opgehaald als ze moeten spelen. Lukt dat niet, dan komt er een ander.
+function haal(n) { if (buf[n] || bezig[n] || stuk[n] || names.includes(n) || !ctx) return; bezig[n] = 1; fetch(`audio/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => ctx.decodeAudioData(a)).then(b => { bezig[n] = 0; buf[n] = b; if (want === n) begin(n); }).catch(() => { bezig[n] = 0; stuk[n] = 1; rij = rij.filter(k => k !== n); if (want === n) { if (lijst && PLEIN.includes(n)) volgende(); else { want = 'menu'; begin('menu'); } } }); }
+function begin(n, opnieuw) {
+  if (!ctx || track === n && !opnieuw) return; if (!buf[n]) { haal(n); return; }
+  if (music) { const m = music; music = null; m.g.gain.cancelScheduledValues(ctx.currentTime); m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.25); m.s.stop(ctx.currentTime + 1.5); }
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[n]; s.loop = !lijst;
   g.gain.value = 0; g.gain.setTargetAtTime(n === 'race' ? 0.42 : 0.35, ctx.currentTime, 0.3); s.connect(g).connect(master); s.start();
-  music = { s, g }; track = n;
+  s.onended = () => { if (music?.s === s && lijst) volgende(); }; music = { s, g }; track = n;
+  if (lijst) { if (!rij.length) vul(); if (rij[0]) haal(rij[0]); for (const k of PLEIN) if (k !== n && k !== rij[0]) delete buf[k]; }   // enkel het huidige en het volgende nummer in het geheugen
 }
+function vul() { rij = PLEIN.filter(k => !stuk[k]).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(k => k[1]); if (rij.length > 1 && rij[0] === track) rij.push(rij.shift()); }
+function volgende() { if (!rij.length) vul(); const n = sinds >= 6 || !rij.length ? zang : rij.shift(); sinds = n === zang ? 0 : sinds + 1; want = n; begin(n, true); }
+export function playPlein(z) { if (lijst && zang === z) return; lijst = true; if (zang !== z) { zang = z; sinds = 0; want = z; begin(z); } else volgende(); }
+export function playMusic(n) { lijst = false; want = n; begin(n); }
+export const muziek = () => ({ track, want, lijst, rij: [...rij], sinds, geladen: Object.keys(buf).filter(k => /plein|menu|race|lied/.test(k)), nu: music?.s });
 export function hooves(vol, rate) {
   if (!ctx || !buf.gallop) return;
   if (!gallop) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf.gallop; s.loop = true; g.gain.value = 0; s.connect(g).connect(master); s.start(); gallop = { s, g }; }
