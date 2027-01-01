@@ -53,7 +53,7 @@ export class Voetbal {
     else if (n === 'einde') { A.fluit(3); const w = d.stand[0] >= d.stand[1] ? 0 : 1; if (!(this.held?.p.t === w)) this.held = this.sp[w ? 3 : this.spel.mens.i]; this.doelT = 1; r.einde(this.spel); }
     else if (n === 'doel') {
       const s = d.t ? -1 : 1, net = this.a.netten[d.t ? 0 : 1]; net.material.uniforms.punt.value.set(s * (L + 2.6), b.y, b.z); this.bol = 1; this.schud = 0.6; A.net(); this.toonStand(); this.held = this.sp.find(k => k.p === (d.eigen ? this.spel.ploeg(d.t)[0] : d.p)); this.doelT = 0; this.held.p.feest = false; this.held.u.cheer = 1;
-      if (!d.t) { A.juich(1, 3.2); A.play('win', 0.6); setTimeout(() => A.papa('correct'), 900); r.roep(d.geluk ? 'Goal! Met geluk!' : d.perfect ? 'Supergoal!' : 'Goal!', 'lang'); for (let i = 0; i < 4; i++) setTimeout(() => this.aan && this.confetti(s), i * 260); } else { A.juich(0.45, 1.6); r.roep(`Goal voor ${this.namen[1]}`, 'lang klein'); }
+      if (!d.t) { A.juich(1, 3.2); A.play('win', 0.6); setTimeout(() => A.stem('correct'), 900); r.roep(d.geluk ? 'Goal! Met geluk!' : d.perfect ? 'Supergoal!' : 'Goal!', 'lang'); for (let i = 0; i < 4; i++) setTimeout(() => this.aan && this.confetti(s), i * 260); } else { A.juich(0.45, 1.6); r.roep(`Goal voor ${this.namen[1]}`, 'lang klein'); }
     }
   }
   boem(p, n, k) { for (let i = 0; i < n; i++) { v3.set(p.x, p.y, p.z); this.W.spark(v3, k[i % k.length], 6, 0.42, 0.7, 3.5); } }

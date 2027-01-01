@@ -13,6 +13,7 @@ import * as A from './audio.js';
 import * as G from './save.js';
 import { BaanTekenaar, metHeuvels, mini } from './baan.js';
 import { Vallen } from './vallen.js';
+import { FAMILIE, GEZICHT, naamlied, stemNr } from './familie.js';
 import { beginLicht, bakLicht, sfeerLicht, lichtInfo, ZON as ZONRICHTING } from './licht.js';
 import { TekenScherm, standaard, uitTekst } from './teken.js';
 const $ = id => document.getElementById(id), S = G.state, rondes = () => LEN > 1150 ? 1 : 2, eind = () => START + LEN * rondes(), NEED = 12, SPRONG = 10.4;
@@ -70,7 +71,7 @@ const DAG = { hemel: '#a9c8ff', hemelx: 0.62, kim: '#d8d3ee', kimx: 0.6, bodem: 
 function pleinLicht() { sfeerLicht(DAG); bakLicht(scene, [-82, -4, -125, 82, 40, 78]); }
 function raceLicht() { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let s = 0; s < LEN; s += 4) { at(s, f1); ['x', 'y', 'z'].forEach((k, i) => { a[i] = Math.min(a[i], f1.p[k]); b[i] = Math.max(b[i], f1.p[k]); }); } const r = W.wei ? 45 : 34; sfeerLicht(W.wei ? DAG : { hemel: '#b3c6ff', hemelx: 0.66, kim: '#ffd3e4', kimx: 0.62, bodem: '#e9c9f0', bodemx: 0.62, kracht: 0.95, kaats: 0.8 }); bakLicht(scene, [a[0] - r, a[1] - 24, a[2] - r, b[0] + r, b[1] + 26, b[2] + r], 0.72); }
 const flits = fn => { mode = 'wacht'; $('flits').classList.add('aan'); setTimeout(() => { try { fn(); } catch (e) { console.error(e); try { stopVoetbal(); menu('zelfde'); hint('Oei, dat spel wou niet starten. Herlaad de pagina en probeer opnieuw.', 10); } catch { location.reload(); } } requestAnimationFrame(() => requestAnimationFrame(() => $('flits').classList.remove('aan'))); }, 330); };
-let hintT = 0; function hint(t, sec = 5) { $('raad').textContent = t; $('papa').classList.toggle('aan', !!t); clearTimeout(hintT); if (sec) hintT = setTimeout(() => $('papa').classList.remove('aan'), sec * 1000); }
+let hintT = 0; function hint(t, sec = 5) { $('raad').textContent = t; if (!FAMILIE) $('gids').querySelector('img').src = GEZICHT('idle', S.unicorn); $('gids').classList.toggle('aan', !!t); clearTimeout(hintT); if (sec) hintT = setTimeout(() => $('gids').classList.remove('aan'), sec * 1000); }
 const roep = {
   poort(id) {
     if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; spelers(); } else if (id === 'voetbal') { laatste = id; flits(startVoetbal); } else if (id === 'ontsnappen') { laatste = id; flits(startSluip); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'parcours') { laatste = id; banen(); }
@@ -108,22 +109,20 @@ function startTafels() {
   spellen.tafels ||= new Rekenspel(scene, {
     som: (t, k) => { $('som').textContent = t; $('som').className = k; },
     ster: n => [...$('tsterren').children].forEach((e, i) => { e.classList.toggle('vol', i < n); }),
-    goed: () => { me.boost = Math.max(me.boost, 6.5); A.play('crystal', 0.7, 1 + reken.sterren * 0.05); A.play('boost', 0.45, 1.2); burst(me.u.root.position, 34); if (reken.sterren % 3 === 1 && reken.rij.length) { A.papa('correct'); gezicht('correct'); } },
-    fout: () => { me.v *= 0.45; me.vaart = 0; me.wob = 0.6; A.play('bump', 0.35, 1.5); A.papa('retry', Math.random() < 0.6 ? 2 : 7); gezicht('retry'); },
+    goed: () => { me.boost = Math.max(me.boost, 6.5); A.play('crystal', 0.7, 1 + reken.sterren * 0.05); A.play('boost', 0.45, 1.2); burst(me.u.root.position, 34); if (reken.sterren % 3 === 1 && reken.rij.length) { A.stem('correct'); gezicht('correct'); } },
+    fout: () => { me.v *= 0.45; me.vaart = 0; me.wob = 0.6; A.play('bump', 0.35, 1.5); A.stem('retry', Math.random() < 0.6 ? 2 : 7); gezicht('retry'); },
     klaar: (meteen, lastig) => { $('som').textContent = ''; finish({ meteen, lastig }); },
   });
   startRace('tafels'); reken.begin(S.tafels.kies, S.tafels.kennis, S.tafels.tijd);
 }
 // ---------- letters ----------
-let gezT = 0; const gezicht = k => { const g = $('gezicht'); g.src = `letters/avatar-${k}.webp`; g.classList.remove('hop'); void g.offsetWidth; g.classList.add('hop'); clearTimeout(gezT); gezT = setTimeout(() => { g.src = 'letters/avatar-idle.webp'; }, 1900); };
-// Op het plein klinkt het lied van wie er speelt: de laatste keuze bij Letters, en anders de naam van de ruiter.
-const LIED = { sam: 'lied-sam', jader: 'lied-jader-mateo', mateo: 'lied-jader-mateo' }; let nuSpeler = '';
-const liedje = () => { const n = S.ruiterNaam.trim().toLowerCase().replace('matteo', 'mateo').split(/[\s&+,]+/); return LIED[nuSpeler || n.find(k => LIED[k])] || 'menu'; };
-let woordNu = null; const speler = () => SPELERS.find(s => s.id === S.speler) || SPELERS[0], trots = () => A.papa('correct', S.speler && !speler().papa ? 5 : 8);
+let gezT = 0; const gezicht = k => { const g = $('gezicht'); g.src = GEZICHT(k, S.unicorn); g.classList.remove('hop'); void g.offsetWidth; g.classList.add('hop'); clearTimeout(gezT); gezT = setTimeout(() => { g.src = GEZICHT('idle', S.unicorn); }, 1900); };
+let nuSpeler = ''; const liedje = () => naamlied(S.ruiterNaam, nuSpeler);
+let woordNu = null; const speler = () => SPELERS.find(s => s.id === S.speler) || SPELERS[0], trots = () => A.stem('correct', stemNr(S.speler));
 const taalVan = s => S.taal === '' ? s.taal : +S.taal;
 function spelers() {
-  for (const b of $('taalrij').querySelectorAll('button')) { const nu = b.dataset.taal === String(S.taal); b.className = nu ? 'nu' : ''; b.setAttribute('aria-pressed', nu); b.onclick = () => { S.taal = b.dataset.taal; G.save(); A.play('crystal', 0.4, 1.2); spelers(); }; }
-  const l = $('spelerlijst'); l.textContent = ''; for (const s of SPELERS) { const b = document.createElement('button'), f = document.createElement('span'), v = document.createElement('i'), i = document.createElement('img'), n = document.createElement('b'), t = document.createElement('small'); f.className = 'foto'; v.textContent = ['NL', 'EN', 'ES'][taalVan(s)]; f.append(i, v); b.type = 'button'; b.className = s.id === S.speler ? 'nu' : ''; i.src = `letters/${s.id}.jpg`; i.alt = ''; n.textContent = s.naam; t.textContent = s.moeilijk ? 'Extra uitdaging' : 'Rustig oefenen'; b.append(f, n, t); b.onclick = () => { S.speler = nuSpeler = s.id; G.save(); A.unlock(); A.play('crystal', 0.5, 1.2); flits(startLetters); }; l.append(b); }
+  for (const b of $('taalrij').querySelectorAll('button')) { const nu = b.dataset.taal === (FAMILIE ? String(S.taal) : String(S.taal) || '0'); b.className = nu ? 'nu' : ''; b.setAttribute('aria-pressed', nu); b.onclick = () => { S.taal = b.dataset.taal; G.save(); A.play('crystal', 0.4, 1.2); spelers(); }; }
+  const l = $('spelerlijst'); l.textContent = ''; for (const s of SPELERS) { const b = document.createElement('button'), f = document.createElement('span'), v = document.createElement('i'), i = document.createElement('img'), n = document.createElement('b'), t = document.createElement('small'); f.className = 'foto'; v.textContent = ['NL', 'EN', 'ES'][taalVan(s)]; f.append(i, v); b.type = 'button'; b.className = s.id === S.speler ? 'nu' : ''; i.src = s.plaat || `letters/${s.id}.jpg`; i.alt = ''; n.textContent = s.naam; t.textContent = s.uitleg || (s.moeilijk ? 'Extra uitdaging' : 'Rustig oefenen'); b.append(f, n, t); b.onclick = () => { S.speler = nuSpeler = s.id; G.save(); A.unlock(); A.play('crystal', 0.5, 1.2); flits(startLetters); }; l.append(b); }
   mode = 'paneel'; show('spelers');
 }
 function toonWoord(w, n, soort) {
@@ -134,11 +133,11 @@ function startLetters() {
   spellen.letters ||= new Letterspel(scene, {
     woord: toonWoord, ster: n => [...$('tsterren').children].forEach((e, i) => { e.classList.toggle('vol', i < n); }),
     goed: () => { me.boost = Math.max(me.boost, 3.5); A.play('crystal', 0.7, 1 + reken.k * 0.07); burst(me.u.root.position, 16); },
-    fout: () => { me.v *= 0.5; me.vaart = 0; me.wob = 0.6; A.play('bump', 0.35, 1.5); A.papa('retry', [1, 2, 3, 4, 6][Math.floor(Math.random() * 5)]); gezicht('retry'); },
-    af: () => { me.boost = Math.max(me.boost, 8); A.play('level', 0.7); burst(me.u.root.position, 50); A.papa('correct'); gezicht('correct'); },
+    fout: () => { me.v *= 0.5; me.vaart = 0; me.wob = 0.6; A.play('bump', 0.35, 1.5); A.stem('retry', [1, 2, 3, 4, 6][Math.floor(Math.random() * 5)]); gezicht('retry'); },
+    af: () => { me.boost = Math.max(me.boost, 8); A.play('level', 0.7); burst(me.u.root.position, 50); A.stem('correct'); gezicht('correct'); },
     klaar: (meteen, woorden) => finish({ meteen, woorden, lastig: [] }),
   });
-  woordNu = null; startRace('letters'); reken.begin({ ...speler(), taal: taalVan(speler()) });
+  $('gezicht').src = GEZICHT('idle', S.unicorn); woordNu = null; startRace('letters'); reken.begin({ ...speler(), taal: taalVan(speler()) });
 }
 // Wat levert dit spel op voor de box? Hetzelfde spel telt maar twee keer per box.
 const boxTekst = (p, soort) => { const n = 5 - S.inBox; return !p ? 'Dit spel telde al 2 keer voor deze box. Speel iets anders voor punten!' : S.boxen ? 'Er staat een box klaar op het plein!' : `Nog ${n} ${n === 1 ? 'spelletje' : 'spelletjes'} tot je box${G.teltNog(soort) ? '' : '. Speel nu iets anders!'}`; };

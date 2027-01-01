@@ -1,5 +1,6 @@
-const names = ['race', 'menu', 'gallop', 'crystal', 'jump', 'power', 'bump', 'boost', 'win', 'box', 'level'], stem = { correct: [4, 4, 4, 4, 2, 2, 2, 1], retry: [0, 4, 4, 0, 2, 2, 0, 1] };
-for (const k in stem) for (let i = 1; i <= 8; i++) names.push(`papa/${k}-0${i}`);
+import { STEM, FAMILIE } from './familie.js';
+const names = ['race', ...(FAMILIE ? ['menu'] : []), 'gallop', 'crystal', 'jump', 'power', 'bump', 'boost', 'win', 'box', 'level'], keuze = { correct: [4, 4, 4, 4, 2, 2, 2, 1], retry: [0, 4, 4, 0, 2, 2, 0, 1] };
+if (STEM) for (const k in keuze) for (let i = 1; i <= 8; i++) names.push(`papa/${k}-0${i}`);
 let ctx, master, music, gallop, track = '', want = '', on = true;
 const buf = {};
 export function unlock() {
@@ -15,10 +16,11 @@ export function play(n, vol = 0.7, rate = 1) {
   if (!ctx || !buf[n]) return;
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(master); s.start();
 }
-// Papa zegt iets (de opnames uit Letterhelden); de muziek gaat dan even stiller.
+// Een aanmoediging: een ingesproken zinnetje (de muziek gaat dan even stiller), of een kort deuntje als er geen stem is.
 let praat = 0;
-export function papa(soort, nr) {
-  if (!ctx || ctx.currentTime < praat) return; const w = stem[soort]; if (!nr) { let r = Math.random() * w.reduce((a, b) => a + b, 0); nr = w.findIndex(x => (r -= x) <= 0) + 1 || 1; }
+export function stem(soort, nr) {
+  if (!STEM) { if (!ctx) return; const t = ctx.currentTime, l = soort === 'correct' ? [72, 76, 79, 84] : [64, 60]; l.forEach((n, i) => tok(hz(n), t + i * (soort === 'correct' ? 0.09 : 0.16), 0.2, 0.35)); return; }
+  if (!ctx || ctx.currentTime < praat) return; const w = keuze[soort]; if (!nr) { let r = Math.random() * w.reduce((a, b) => a + b, 0); nr = w.findIndex(x => (r -= x) <= 0) + 1 || 1; }
   const b = buf[`papa/${soort}-0${nr}`]; if (!b) return; praat = ctx.currentTime + b.duration + 0.2; play(`papa/${soort}-0${nr}`, 1.25);
   if (music) { const g = music.g.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0.12, ctx.currentTime, 0.05); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, praat, 0.3); }
 }
@@ -26,7 +28,7 @@ export function papa(soort, nr) {
 // Op het plein: eerst één keer het lied met de namen, daarna de nummers zonder tekst door elkaar. Pas na zes nummers komt het lied nog eens terug.
 const PLEIN = ['plein-1', 'plein-2', 'plein-3'], bezig = {}, stuk = {}; let lijst = false, zang = '', rij = [], sinds = 0;
 // Liedjes die maar soms nodig zijn, worden pas opgehaald als ze moeten spelen. Lukt dat niet, dan komt er een ander.
-function haal(n) { if (buf[n] || bezig[n] || stuk[n] || names.includes(n) || !ctx) return; bezig[n] = 1; fetch(`audio/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => ctx.decodeAudioData(a)).then(b => { bezig[n] = 0; buf[n] = b; if (want === n) begin(n); }).catch(() => { bezig[n] = 0; stuk[n] = 1; rij = rij.filter(k => k !== n); if (want === n) { if (lijst && PLEIN.includes(n)) volgende(); else { want = 'menu'; begin('menu'); } } }); }
+function haal(n) { if (buf[n] || bezig[n] || stuk[n] || names.includes(n) || !ctx) return; bezig[n] = 1; fetch(`audio/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => ctx.decodeAudioData(a)).then(b => { bezig[n] = 0; buf[n] = b; if (want === n) begin(n); }).catch(() => { bezig[n] = 0; stuk[n] = 1; rij = rij.filter(k => k !== n); if (want === n) { if (lijst && PLEIN.includes(n)) volgende(); else { want = zang || PLEIN[0]; begin(want); } } }); }
 function begin(n, opnieuw) {
   if (!ctx || track === n && !opnieuw) return; if (!buf[n]) { haal(n); return; }
   if (music) { const m = music; music = null; m.g.gain.cancelScheduledValues(ctx.currentTime); m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.25); m.s.stop(ctx.currentTime + 1.5); }
@@ -36,8 +38,8 @@ function begin(n, opnieuw) {
   if (lijst) { if (!rij.length) vul(); if (rij[0]) haal(rij[0]); for (const k of PLEIN) if (k !== n && k !== rij[0]) delete buf[k]; }   // enkel het huidige en het volgende nummer in het geheugen
 }
 function vul() { rij = PLEIN.filter(k => !stuk[k]).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(k => k[1]); if (rij.length > 1 && rij[0] === track) rij.push(rij.shift()); }
-function volgende() { if (!rij.length) vul(); const n = sinds >= 6 || !rij.length ? zang : rij.shift(); sinds = n === zang ? 0 : sinds + 1; want = n; begin(n, true); }
-export function playPlein(z) { if (lijst && zang === z) return; lijst = true; if (zang !== z) { zang = z; sinds = 0; want = z; begin(z); } else volgende(); }
+function volgende() { if (!rij.length) vul(); const n = zang && (sinds >= 6 || !rij.length) ? zang : rij.shift(); sinds = n === zang ? 0 : sinds + 1; want = n; begin(n, true); }
+export function playPlein(z) { if (lijst && zang === z) return; lijst = true; if (!z) { zang = ''; if (!PLEIN.includes(track)) volgende(); return; } if (zang !== z) { zang = z; sinds = 0; want = z; begin(z); } else volgende(); }
 export function playMusic(n) { lijst = false; want = n; begin(n); }
 export const muziek = () => ({ track, want, lijst, rij: [...rij], sinds, geladen: Object.keys(buf).filter(k => /plein|menu|race|lied/.test(k)), nu: music?.s });
 export function hooves(vol, rate) {

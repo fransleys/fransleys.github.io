@@ -1,3 +1,4 @@
+import { OPSLAG } from './familie.js';
 // Voortgang: bewaard op het toestel, en als de pagina online staat ook bij de pagina zelf.
 export const MAX_LEVEL = 14;
 export const SKINS = [
@@ -12,7 +13,7 @@ export const RUITERS = [{ id: 'ridder', naam: 'Ridder' }, { id: 'ninja', naam: '
 export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70, 214] }, { id: 'aarde', naam: 'Aarde', basis: [168, 88, 42] }, { id: 'licht', naam: 'Licht', basis: [250, 176, 88] }, { id: 'teleport', naam: 'Teleport', basis: [150, 60, 170] }, { id: 'ijs', naam: 'IJs', basis: [150, 214, 245] }, { id: 'vuur', naam: 'Vuur', basis: [70, 40, 36] }];
 // Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
 export const STARTERS = ['ridder', 'ninja', 'astronaut'];
-const KEY = 'unicorn-stars-v1';
+const KEY = OPSLAG;
 const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, uniBij: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, telt: {}, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, hulp: false, stuurUitleg: 0, voetdruk: -0.4, voetbal: 0, sluipdruk: -0.7, sluip: 0, kisten: null, kistUitleg: 0, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
 export const state = start();
 // Elke unicorn heeft zijn eigen level. state.level is altijd dat van de unicorn waar je nu mee speelt.
