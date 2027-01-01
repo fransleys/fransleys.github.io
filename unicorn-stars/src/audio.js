@@ -51,6 +51,18 @@ export function beep(f, d = 0.18, vol = 0.25) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(master); o.start(); o.stop(t + d);
 }
 export function pause(v) { if (ctx) (v ? ctx.suspend() : ctx.resume()).catch(() => {}); }
+// ---------- sluipen: tokkelmuziekje, geritsel en schrik, zonder bestanden ----------
+export function stilte() { lijst = false; want = ''; if (music) { const m = music; music = null; m.g.gain.cancelScheduledValues(ctx.currentTime); m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); m.s.stop(ctx.currentTime + 1.6); } track = ''; }
+let sl = null, span = 0; const BAS = [38, 0, 41, 0, 43, 44, 45, 0, 38, 0, 41, 0, 48, 45, 44, 41], BOV = [0, 0, 0, 62, 0, 0, 65, 0, 0, 0, 69, 68, 0, 0, 62, 0], hz = n => 440 * 2 ** ((n - 69) / 12);
+function tok(f, t, v, d, type = 'triangle') { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(master); o.start(t); o.stop(t + d + 0.02); }
+export function spanning(v) { span += (v - span) * 0.1; }
+export function sluipmuziek(aan) {
+  if (!aan) { if (sl) { clearInterval(sl.i); sl = null; } return; } if (ctx) stilte(); else { lijst = false; want = ''; } if (sl) return; sl = { n: 0, t: 0, i: setInterval(() => {
+    if (!ctx || ctx.state !== 'running') return; if (sl.t < ctx.currentTime) sl.t = ctx.currentTime + 0.05; while (sl.t < ctx.currentTime + 0.25) { const k = sl.n % 16, st = 0.235 - span * 0.05, sw = sl.n % 2 ? 0.045 : 0; if (BAS[k]) { tok(hz(BAS[k]), sl.t + sw, 0.34, 0.3); tok(hz(BAS[k] + 12), sl.t + sw, 0.1, 0.16); } if (BOV[k] && Math.floor(sl.n / 32) % 2) tok(hz(BOV[k]), sl.t + sw, 0.09, 0.22, 'sine'); if (k % 4 === 2) { const s = ruisbron(), g = ctx.createGain(); g.gain.setValueAtTime(0.05, sl.t); g.gain.exponentialRampToValueAtTime(0.001, sl.t + 0.05); s.connect(filter('highpass', 5200, 0.7)).connect(g).connect(master); s.start(sl.t, Math.random()); s.stop(sl.t + 0.06); } if (span > 0.25 && k % 4 < 2) tok(62, sl.t, 0.5 * span, 0.14, 'sine'); sl.t += st; sl.n++; }
+  }, 60) };
+}
+export function ritsel() { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < 3; i++) { const s = ruisbron(), g = ctx.createGain(), a = t + i * 0.07; g.gain.setValueAtTime(0.13, a); g.gain.exponentialRampToValueAtTime(0.001, a + 0.09); s.connect(filter('bandpass', 3000 + i * 900, 1.2)).connect(g).connect(master); s.start(a, Math.random()); s.stop(a + 0.1); } }
+export function schrik() { if (!ctx) return; const t = ctx.currentTime; for (const [f, d] of [[392, 0], [554, 0], [740, 0.02]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t + d); o.frequency.exponentialRampToValueAtTime(f * 1.12, t + d + 0.25); g.gain.setValueAtTime(0.12, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.42); o.connect(filter('lowpass', 2400, 0.8)).connect(g).connect(master); o.start(t + d); o.stop(t + d + 0.45); } }
 // ---------- voetbal: gemaakt met ruis en tonen, zonder bestanden ----------
 let ruis, zaal;
 const ruisbron = () => { if (!ruis) { ruis = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = ruis.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = ctx.createBufferSource(); s.buffer = ruis; s.loop = true; return s; };

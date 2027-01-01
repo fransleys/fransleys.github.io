@@ -97,6 +97,8 @@ const SOORT = {
   lijst: `float a = n3(vO * 1.1), b = n3(vO * 5.); sK *= .92 + .1 * a + .04 * (b - .5) * sD; sH = a * .03 + b * .008 * sD;`,
   rots: `float a = n3(vO * .22), b = n3(vO * vec3(.7, 1.9, .7)), c = n3(vO * 3.4); sK *= .68 + .42 * a + .24 * (b - .5) + .14 * (c - .5); sH = b * .34 + c * .09;`,
   gras: `float a = n3(vO * .16), b = n3(vO * 1.4), c = n3(vO * 5.5); sK *= .8 + .3 * a + .2 * (b - .5) + .2 * (c - .5) * sD; sH = b * .16 + c * .05 * sD;`,
+  // kerkervloer: platte stenen van 2 meter, elk net anders, met voegen
+  plavei: `vec2 q = vO.xz / 2.; vec2 id = floor(q), e = (.5 - abs(fract(q) - .5)) * 2.; float z = h3(vec3(id, 3.)); if (z > .62) { vec2 f = fract(q); e.x = min(e.x, abs(f.x - .5) * 2.); } else if (z < .2) { vec2 f = fract(q); e.y = min(e.y, abs(f.y - .5) * 2.); } float r = min(e.x, e.y) + .03 * (n3(vO * 3.) - .5), a = n3(vO * .7), b = n3(vO * 6.); sK *= .84 + .24 * h3(vec3(id, 8.)) + .14 * (a - .5) + .08 * (b - .5) * sD; sK *= mix(.5, 1., smoothstep(.01, .1, r)); sH = .07 * smoothstep(0., .16, r) + b * .012 * sD;`,
   // tegels van 3 bij 3 meter met een voeg en zachte aders
   vloer: `vec2 q = vO.xz / 3.; vec2 e = (.5 - abs(fract(q) - .5)) * 3.; float r = min(e.x, e.y), z = h3(vec3(floor(q), 2.)), v = abs(n3(vO * 1.3 + z * 20.) + .5 * n3(vO * 3.1) - .75); sK *= .9 + .14 * z; sK *= 1. - .16 * (1. - smoothstep(0., .07, v)); sK *= mix(.55, 1., smoothstep(.0, .07, r)); sH = .05 * smoothstep(.0, .14, r);`,
   hout: `vec3 l = vLok; float w = n3(l * vec3(.7, 3., 3.)), d = n3(l * vec3(1.1, 15., 15.) + w * 2.), e = n3(l * vec3(2., 42., 42.)); sK *= .70 + .30 * w + .34 * d + .14 * (e - .5) * sD; sH = d * .035 + e * .01 * sD;`,

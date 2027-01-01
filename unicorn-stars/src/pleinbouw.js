@@ -26,7 +26,7 @@ export const KASTEEL = { x: 0, z: -98 };
 // Alle plekken op het plein. hoek: graden van het noorden, r: afstand tot het midden.
 export const POORTEN = [
   { id: 'voetbal', hoek: 53, naam: 'Voetbal', k: ['#1f9d4c', '#d8ffb0'] }, { id: 'tafels', hoek: -53, naam: 'Rekentafels', k: ['#7a3df0', '#c9a2ff'] }, { id: 'letters', hoek: -33.5, naam: 'Letters', k: ['#ff7a3d', '#ffe08a'] }, { id: 'regenboog', hoek: -14, naam: 'Regenboograce', k: ['#ff5fa0', '#7fe0ff'] },
-  { id: 'wei', hoek: 14, naam: 'Weiderace', k: ['#2fa84f', '#d6f78a'] }, { id: 'parcours', hoek: 33.5, naam: 'Mijn parcours', k: ['#1f8fe0', '#aef0ff'] }, { id: 'schatten', hoek: -73, dicht: 1, naam: 'Schatten' }, { id: 'ontsnappen', hoek: 73, dicht: 1, naam: 'Ontsnappen' },
+  { id: 'wei', hoek: 14, naam: 'Weiderace', k: ['#2fa84f', '#d6f78a'] }, { id: 'parcours', hoek: 33.5, naam: 'Mijn parcours', k: ['#1f8fe0', '#aef0ff'] }, { id: 'schatten', hoek: -73, dicht: 1, naam: 'Schatten' }, { id: 'ontsnappen', hoek: 73, naam: 'Ontsnappen', k: ['#5a3ad0', '#ffc46a'] },
 ].map(p => { const a = p.hoek * Math.PI / 180, r = p.dicht ? 35 : 34; p.x = Math.sin(a) * r; p.z = -Math.cos(a) * r; p.yaw = Math.atan2(-p.x, -p.z); return p; });
 const naar = (x, z) => ({ x, z, yaw: Math.atan2(-x * 1, HOEK - z) });
 export const STAL = naar(-23.5, 5), TENT = naar(23.5, 5), KIST = { x: 0, z: 0 }, BRON = { x: 14.5, z: 21 }, VERF = naar(-14.5, 21);

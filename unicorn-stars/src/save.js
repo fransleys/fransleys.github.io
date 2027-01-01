@@ -13,7 +13,7 @@ export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70
 // Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
 export const STARTERS = ['ridder', 'ninja', 'astronaut'];
 const KEY = 'unicorn-stars-v1';
-const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, uniBij: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, telt: {}, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, hulp: false, stuurUitleg: 0, voetdruk: -0.4, voetbal: 0, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
+const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, uniBij: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, telt: {}, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, hulp: false, stuurUitleg: 0, voetdruk: -0.4, voetbal: 0, sluipdruk: -0.7, sluip: 0, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
 export const state = start();
 // Elke unicorn heeft zijn eigen level. state.level is altijd dat van de unicorn waar je nu mee speelt.
 export const levelVan = id => Math.max(1, Math.min(MAX_LEVEL, state.levels[id] || 1));
@@ -89,6 +89,10 @@ export function oefenKlaar(meteen, aantal, tijd, soort) { let p = 14 + Math.roun
 export function voetbalKlaar(voor, tegen) {
   const p = spelKlaar((voor > tegen ? 26 : 14) + Math.min(5, voor) * 2, 'voetbal'); if (voor > tegen) state.zeges++;
   state.voetdruk = Math.max(-1, Math.min(1, state.voetdruk + (voor > tegen ? 0.1 + 0.03 * (voor - tegen) : -0.2 - 0.03 * (tegen - voor)))); save(); return p;
+}
+// Ontsnappen: 16 punten, 4 per babyunicorn die meekomt, 4 als je nooit gepakt bent en 2 als je op tijd door de poort bent. De wachters passen zich aan.
+export function sluipKlaar(p0, gepakt, baby) {
+  const p = spelKlaar(p0, 'ontsnappen'); state.sluip++; state.sluipdruk = Math.max(-1, Math.min(1, state.sluipdruk + (gepakt === 0 ? 0.14 : gepakt < 3 ? 0.05 : gepakt < 5 ? -0.05 : -0.16) + 0.02 * baby)); save(); return p;
 }
 // Na elke race: punten erbij. Na 5 spelletjes ligt er een box klaar.
 export function raceKlaar(plaats, kristallen, hulp = false) {
