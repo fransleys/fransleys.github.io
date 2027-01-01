@@ -5,6 +5,7 @@ const hyp = Math.hypot, rnd = Math.random, kl = (x, a, b) => Math.min(b, Math.ma
 const gaus = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd()), kant = t => t ? -1 : 1;
 // afstand van punt p tot het lijnstuk a-b, en hoe ver langs het stuk
 const lijn = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1e-6, t = kl(((px - ax) * dx + (pz - az) * dz) / l2, 0, 1); return [hyp(px - ax - dx * t, pz - az - dz * t), t]; };
+export const WACHT = 60, MUUR = 2.4;   // een kracht per minuut, en de straal van een aarden muur
 export const ZONE = 0.8, zoneBreed = niveau => 0.085 + 0.004 * (niveau - 1);
 
 export class Spel {
@@ -13,14 +14,15 @@ export class Spel {
     Object.assign(this, { niveau: 1, druk: 0, duur: 150, tot: 5, auto: false, meld: () => {} }, o);
     this.sp = Array.from({ length: 6 }, (_, i) => ({ i, t: i < 3 ? 0 : 1, x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, stun: 0, dash: 0, moe: 0, blind: 0, denk: rnd() * 0.3, doel: { x: 0, z: 0 }, rol: '', heb: 0, trap: 0, duik: 0, loop: 0, mik: 0 }));
     this.bal = { x: 0, y: BAL, z: 0, vx: 0, vy: 0, vz: 0, van: null, naar: null, laatst: null, los: 0, schot: null, krul: 0, spin: 0 };
+    this.kr = [0, 1].map(t => ({ k: this.krachten?.[t] || null, t: t ? 22 + rnd() * 16 : 0 })); this.muren = []; this.vuur = [0, 0]; this.zon = [0, 0];
     this.stand = [0, 0]; this.klok = this.duur; this.t = 0; this.goud = false; this.mens = this.sp[0]; this.wissel = 0; this.knop = { x: 0, z: 0 }; this.laad = null; this.straks = null; this.traag = 1; this.traagT = 0; this.keeper = [null, null]; this.tel = { pas: [0, 0], aan: [0, 0], schot: [0, 0], paal: 0, red: [0, 0], onder: [0, 0], bezit: [0, 0] };
     this.aftrap(rnd() < 0.5 && !this.auto ? 0 : rnd() < 0.5 ? 0 : 1);
   }
   ploeg(t) { return t ? [this.sp[3], this.sp[4], this.sp[5]] : [this.sp[0], this.sp[1], this.sp[2]]; }
-  snel(p) { return (p.t ? 8.75 + 0.75 * this.druk : 9.3) * (p.t ? 1 : 1 + 0.008 * (this.niveau - 1)); }
+  snel(p) { return (this.vuur[p.t] > 0 ? 1.42 : 1) * (p.t ? 8.75 + 0.75 * this.druk : 9.3) * (p.t ? 1 : 1 + 0.008 * (this.niveau - 1)); }
   aftrap(t) {
-    this.fase = 'aftrap'; this.ft = 1.5; this.laad = null; this.straks = null; this.traag = 1; this.traagT = 0;
-    for (const u of [0, 1]) { const s = kant(u); [[-1.4, 0], [-9.5, u === t ? 7.5 : -7], [-L + 3, 0]].forEach(([x, z], i) => { const p = this.ploeg(u)[i]; Object.assign(p, { x: s * (x - (u === t || i ? 0 : 5.2)), z: s * z, y: 0, vx: 0, vz: 0, vy: 0, yaw: s * Math.PI / 2, stun: 0, dash: 0, moe: 0, blind: 0, heb: 0, duik: 0, loop: 0, mik: 0, doel: { x: s * x, z: s * z } }); }); }
+    this.fase = 'aftrap'; this.ft = 1.5; this.laad = null; this.straks = null; this.traag = 1; this.traagT = 0; this.muren = []; this.vuur = [0, 0]; this.zon = [0, 0];
+    for (const u of [0, 1]) { const s = kant(u); [[-1.4, 0], [-9.5, u === t ? 7.5 : -7], [-L + 3, 0]].forEach(([x, z], i) => { const p = this.ploeg(u)[i]; Object.assign(p, { x: s * (x - (u === t || i ? 0 : 5.2)), z: s * z, y: 0, vx: 0, vz: 0, vy: 0, yaw: s * Math.PI / 2, stun: 0, dash: 0, moe: 0, blind: 0, heb: 0, duik: 0, loop: 0, mik: 0, ijs: 0, flits: 0, doel: { x: s * x, z: s * z } }); }); } this.bal.magneet = null;
     const p = this.ploeg(t)[0]; Object.assign(this.bal, { x: 0, y: BAL, z: 0, vx: 0, vy: 0, vz: 0, naar: null, los: 0, schot: null, krul: 0, van: null, laatst: null }); this.pak(p, true); this.keeper = [this.sp[2], this.sp[5]]; if (!t) this.mens = p; else this.mens = this.sp[0]; this.meld('aftrap', { t });
   }
 
@@ -59,10 +61,38 @@ export class Spel {
   schiet(p, z, y, v, q) {
     const b = this.bal, s = kant(p.t), dx = s * L - b.x, dz = z - b.z, T = hyp(dx, dz) / v, soort = q > 0.97 ? p.soort : null, krul = soort === 'telekinese' ? -Math.sign(z || 1) * kl(26 - Math.abs(z), 0, 26) * 0.7 : 0;
     this.los(p, dx / T, (y - b.y + 0.5 * G * T * T) / T, (dz - 0.5 * krul * T * T) / T); b.krul = krul; b.naar = null; b.schot = { p, t: p.t, z, y, T, tijd: 0, q, soort, d: hyp(dx, dz) }; p.yaw = Math.atan2(dx, dz); p.trap = 0.45; this.tel.schot[p.t]++;
-    const k = this.keeperVan(1 - p.t), skill = p.t ? 0.1 : 0.12 * this.druk; if (k) { const fout = rnd() < 0.17 - skill * 0.5 + 0.12 * q; k.duik = 0; k.reactie = kl((p.t ? 0.17 : 0.2) + rnd() * 0.16 - skill * 0.4 + (soort === 'licht' ? 0.09 : 0), 0.1, 0.5); k.gok = fout ? -Math.sign(z - k.z || 1) * 1.6 : 0; k.grijp = rnd(); }
+    const k = this.keeperVan(1 - p.t), skill = p.t ? 0.1 : 0.12 * this.druk; if (k) { const fout = rnd() < 0.17 - skill * 0.5 + 0.12 * q; k.duik = 0; k.reactie = kl((p.t ? 0.17 : 0.2) + rnd() * 0.16 - skill * 0.4 + ({ licht: 0.09, ijs: 0.12 }[soort] || 0), 0.1, 0.5) + (this.zon[p.t] > 0 ? 0.42 : 0); k.gok = fout || this.zon[p.t] > 0 && rnd() < 0.6 ? -Math.sign(z - k.z || 1) * 1.6 : 0; k.grijp = rnd(); }
     this.meld('schot', { p, q, soort, d: b.schot.d });
   }
   keeperVan(t) { const s = kant(t); let k = null, m = 1e9; for (const q of this.ploeg(t)) { const d = hyp(q.x + s * L, q.z) + (q.stun > 0 ? 4 : 0) + (q === this.keeper[t] ? 0 : 2.2); if (d < m) { m = d; k = q; } } return k; }
+
+  // ---------- krachten: één keer per minuut ----------
+  // Geeft true als de kracht gebruikt is. Kan ze nu niets doen, dan blijft ze gewoon klaarstaan.
+  kracht(t = 0) {
+    const K = this.kr[t], b = this.bal, s = kant(t); if (this.fase !== 'spel' || !K.k || K.t > 0) return false; const mijn = b.van?.t === t, l = this.ploeg(t), teg = this.ploeg(1 - t);
+    const p = !t && !this.auto ? this.mens : mijn ? b.van : l.filter(q => q !== this.keeper[t] && !(q.stun > 0)).sort((a, c) => hyp(a.x - b.x, a.z - b.z) - hyp(c.x - b.x, c.z - b.z))[0] || l[0]; if (p.stun > 0.3 && K.k !== 'ijs') return false;
+    if (K.k === 'telekinese') { if (mijn || b.naar?.t === t && !b.schot) return false; const c = b.van; if (c) { c.stun = 0.5; c.blind = 1; c.mik = 0; } if (!t && !this.auto) { this.mens = p; this.wissel = 2; } Object.assign(b, { van: null, schot: null, krul: 0, naar: p, los: 0, laatst: p, magneet: { p, t: 0 } }); }
+    else if (K.k === 'aarde') { for (const q of teg) { if (q === this.keeperVan(1 - t)) continue; const dx = (mijn || q !== b.van ? b.x : -s * L) - q.x, dz = (mijn || q !== b.van ? b.z : 0) - q.z; this.muren.push({ x: q.x, z: q.z, hoek: Math.atan2(dx, dz), t: 4.6, duur: 4.6, van: t }); q.vx *= 0.2; q.vz *= 0.2; if (q === b.van) { q.mik = 0; } } }
+    else if (K.k === 'licht') this.zon[t] = 13;
+    else if (K.k === 'teleport') {
+      let x, z; if (mijn) { const d = hyp(L - s * p.x, p.z); if (d < 9.5) return false; const nd = Math.max(8.5, d - 15), gx = s * L + (p.x - s * L) * nd / d, gz = p.z * nd / d; let w = -1; for (const dz of [0, -3, 3, -6, 6]) { const zz = kl(gz + dz, -B + 2, B - 2), v = Math.min(5, this.vrij(gx, zz, t)) - Math.abs(dz) * 0.12 - Math.abs(zz) * 0.05; if (v > w) { w = v; x = gx; z = zz; } } }
+      else { const c = b.van; x = b.x - s * (c ? 1.5 : 0.8) + b.vx * 0.15; z = b.z + b.vz * 0.15; if (c) { c.stun = Math.max(c.stun, 0.35); c.mik = 0; } if (b.schot) { b.vx *= 0.2; b.vz *= 0.2; b.schot = null; } }
+      this.meld('flits', { x: p.x, z: p.z, nx: x, nz: z, p }); p.x = kl(x, -L + 1, L - 1); p.z = kl(z, -B + 1, B - 1); p.flits = 0.5; p.stun = 0; p.vx *= 0.3; p.vz *= 0.3; if (mijn) { p.yaw = s * Math.PI / 2; b.x = p.x + s * 1.4; b.z = p.z; p.vast = 0.8; } else { if (!t && !this.auto) { this.mens = p; this.wissel = 1.5; } if (b.van) b.van.blind = 0.8; b.van = null; b.naar = null; b.x = p.x; b.z = p.z; b.y = BAL; this.pak(p); p.vast = 0.8; } }
+    else if (K.k === 'ijs') { const k = this.keeperVan(1 - t); for (const q of teg) { q.ijs = q === k ? 1.7 : 3.1; q.stun = Math.max(q.stun, q.ijs); q.vx = q.vz = 0; q.mik = q.dash = q.duik = 0; } if (b.van && b.van.t !== t) { b.van.blind = 0.6; b.laatst = b.van; b.van = null; b.vx = b.vz = 0; b.los = 0; } }
+    else if (K.k === 'vuur') this.vuur[t] = 5.5;
+    K.t = WACHT; this.meld('kracht', { t, k: K.k, p }); return true;
+  }
+  // Wanneer gebruikt de computer zijn kracht?
+  slim(t, dt) {
+    const K = this.kr[t]; if (!K.k || K.t > 0 || rnd() > dt * 1.1) return; const b = this.bal, s = kant(t), mijn = b.van?.t === t, c = b.van, d = mijn ? hyp(L - s * c.x, c.z) : 99, gevaar = c && !mijn && hyp(c.x + s * L, c.z) < 15;
+    if ({ telekinese: gevaar, aarde: gevaar || mijn && d < 24 && this.vrij(c.x, c.z, t) < 4.5, licht: mijn && d < 15, teleport: mijn && d > 13 && d < 32 || gevaar, ijs: gevaar || mijn && d < 17, vuur: mijn && d > 12 }[K.k]) this.kracht(t);
+  }
+  // Een aarden muur staat als een halve cirkel voor een tegenstander: hij moet eromheen. Zijn bal botst er ook op.
+  aarde(dt) {
+    for (let i = this.muren.length - 1; i >= 0; i--) { const m = this.muren[i]; m.t -= dt; if (m.t <= 0) { this.muren.splice(i, 1); continue; } const in_ = (x, z) => Math.abs(draai(Math.atan2(x - m.x, z - m.z) - m.hoek)) < 1.45;
+      for (const p of this.ploeg(1 - m.van)) { const dx = p.x - m.x, dz = p.z - m.z, d = hyp(dx, dz) || 1e-3; if (Math.abs(d - MUUR) < 1 && in_(p.x, p.z)) { const n = d < MUUR ? MUUR - 1 : MUUR + 1; p.x = m.x + dx / d * n; p.z = m.z + dz / d * n; } }
+      const b = this.bal; if (!b.magneet && (b.van || b.laatst)?.t !== m.van && b.y < 2.3) { const dx = b.x - m.x, dz = b.z - m.z, d = hyp(dx, dz) || 1e-3; if (Math.abs(d - MUUR) < 0.55 + BAL && in_(b.x, b.z)) { const u = d < MUUR ? -1 : 1, n = MUUR + u * (0.55 + BAL), nx = dx / d * u, nz = dz / d * u, vn = b.vx * nx + b.vz * nz; b.x = m.x + dx / d * n; b.z = m.z + dz / d * n; if (!b.van && vn < 0) { b.vx -= 1.5 * vn * nx; b.vz -= 1.5 * vn * nz; b.schot = null; b.krul = 0; if (vn < -5) this.meld('boord', { v: -vn }); } } } }
+  }
 
   // ---------- de speler ----------
   // schietknop ingedrukt: laden als je de bal hebt, anders de bal afpakken
@@ -74,7 +104,7 @@ export class Spel {
   richt(x, y) { if (this.laad) this.laad.wil = hyp(x, y) > 0.25 ? [x, y] : null; }
   kwaliteit(m = this.laad?.m || 0) { const h = zoneBreed(this.niveau), a = Math.abs(m - ZONE) - h; return a <= 0 ? 1 : kl(1 - a / 0.5, 0, 0.93); }
   // hoe groot de ring is waarin de bal belandt: vanaf 11 meter wordt richten snel moeilijker
-  spreiding(q, d) { return 0.2 + (1 - q) * 2.3 + d * 0.014 + Math.max(0, d - 11) ** 1.3 * 0.27; }
+  spreiding(q, d, t = 0) { return (this.zon[t] > 0 ? 0.42 : 1) * (0.2 + (1 - q) * 2.3 + d * 0.014 + Math.max(0, d - 11) ** 1.3 * 0.27); }
   losSchiet() {
     this.houdt = false; const l = this.laad; if (!l) return; this.laad = null; const p = this.mens, b = this.bal; this.traag = 1; if (b.van !== p || this.fase !== 'spel') return;
     const q = this.kwaliteit(l.m), d = hyp(L - p.x, p.z), R = this.spreiding(q, d), a = rnd() * 6.2832, r = Math.sqrt(rnd()) * R, over = Math.max(0, l.m - ZONE - zoneBreed(this.niveau));
@@ -121,7 +151,7 @@ export class Spel {
     else if (b.van?.t === t || b.naar?.t === t) { if (b.naar === p) return; if (p.denk <= 0) { p.denk = 0.3 + rnd() * 0.12; this.denkVrij(p, b.van || b.naar); } }
     else if (b.van && p.rol !== 'keeper' && !(p.moe > 0) && !(b.van.vast > 0) && hyp(b.x - p.x, b.z - p.z) < 2.5 && rnd() < dt * (t ? 2.6 + 1.6 * this.druk : 2.2)) this.tackel(p);
   }
-  aiSchot(p) { const s = kant(p.t), k = this.keeperVan(1 - p.t), zij = Math.abs(k.z) > 0.35 ? -Math.sign(k.z) : rnd() < 0.5 ? 1 : -1, q = kl(0.62 + gaus() * 0.2 + (p.t ? 0.14 * this.druk : 0), 0.1, 1), d = hyp(L - s * p.x, p.z), R = this.spreiding(q, d), a = rnd() * 6.2832, r = Math.sqrt(rnd()) * R; if (d < 13) this.traagT = Math.max(this.traagT, this.auto ? 0 : 0.5); this.schiet(p, zij * (2 + rnd() * 1.1) + Math.cos(a) * r, Math.max(0.35, 0.5 + rnd() * 1.6 + Math.sin(a) * r), 18 + q * 8, q); }
+  aiSchot(p) { const s = kant(p.t), k = this.keeperVan(1 - p.t), zij = Math.abs(k.z) > 0.35 ? -Math.sign(k.z) : rnd() < 0.5 ? 1 : -1, q = kl(0.62 + gaus() * 0.2 + (p.t ? 0.14 * this.druk : 0), 0.1, 1), d = hyp(L - s * p.x, p.z), R = this.spreiding(q, d, p.t), a = rnd() * 6.2832, r = Math.sqrt(rnd()) * R; if (d < 13) this.traagT = Math.max(this.traagT, this.auto ? 0 : 0.5); this.schiet(p, zij * (2 + rnd() * 1.1) + Math.cos(a) * r, Math.max(0.35, 0.5 + rnd() * 1.6 + Math.sin(a) * r), 18 + q * 8, q); }
 
   // ---------- één stap ----------
   stap(echt) {
@@ -142,13 +172,14 @@ export class Spel {
     for (const p of this.sp) { if (vrijspel && !(p === this.mens && !this.auto)) this.ai(p, dt); this.loop(p, dt); }
     // spelers duwen elkaar opzij
     for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const p = this.sp[i], q = this.sp[j], dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz); if (d < 1.75 && d > 1e-4) { const k = (1.75 - d) / 2 / d; p.x -= dx * k; p.z -= dz * k; q.x += dx * k; q.z += dz * k; } }
+    if (vrijspel) { for (const t of [0, 1]) { this.kr[t].t = Math.max(0, this.kr[t].t - dt); this.vuur[t] = Math.max(0, this.vuur[t] - dt); this.zon[t] = Math.max(0, this.zon[t] - dt); if (t || this.auto) this.slim(t, dt); } this.aarde(dt); }
     if (b.van) this.dribbel(dt); else this.vlieg(dt);
     if (vrijspel) this.duels(dt);
   }
   // Verdedigen: je speelt met wie het dichtst bij de bal is. De keeper blijft in zijn doel, tenzij je zelf naar hem wisselt.
   kiesMens(dt) { this.wissel = Math.max(0, this.wissel - dt); const b = this.bal; if (this.auto || b.van?.t === 0 || b.naar?.t === 0 || this.wissel > 0 || this.mens.dash > 0) return; const af = q => hyp(q.x - b.x, q.z - b.z) + (q.stun > 0 ? 5 : 0) + (q === this.keeper[0] ? 5 : 0); let n = this.mens; for (const q of this.ploeg(0)) if (af(q) < af(n) - (n === this.mens ? 2.6 : 0)) n = q; if (n !== this.mens) { this.mens = n; this.wissel = 0.8; } }
   loop(p, dt) {
-    const b = this.bal, s = kant(p.t); let wx = 0, wz = 0, top = this.snel(p); p.stun = Math.max(0, p.stun - dt); p.moe = Math.max(0, p.moe - dt); p.blind = Math.max(0, p.blind - dt); p.trap = Math.max(0, p.trap - dt); p.loop = Math.max(0, p.loop - dt); p.vast = Math.max(0, (p.vast || 0) - dt); if (b.van === p) { p.heb += dt; top *= 0.9; }
+    const b = this.bal, s = kant(p.t); let wx = 0, wz = 0, top = this.snel(p); p.ijs = Math.max(0, (p.ijs || 0) - dt); p.flits = Math.max(0, (p.flits || 0) - dt); p.stun = Math.max(0, p.stun - dt); p.moe = Math.max(0, p.moe - dt); p.blind = Math.max(0, p.blind - dt); p.trap = Math.max(0, p.trap - dt); p.loop = Math.max(0, p.loop - dt); p.vast = Math.max(0, (p.vast || 0) - dt); if (b.van === p) { p.heb += dt; top *= 0.9; }
     const naar = (x, z, rem = 1.6) => { const dx = x - p.x, dz = z - p.z, d = hyp(dx, dz); if (d < 0.15) return; const k = Math.min(1, d / rem) / d; wx = dx * k; wz = dz * k; }, S = b.schot;
     if (S && S.t !== p.t && this.keeperVan(p.t) === p && this.fase === 'spel') { this.red(p, S, dt); return; }
     if (this.fase !== 'spel') { if (this.fase === 'doel' && p.feest) { p.yaw += dt * 5; } }
@@ -171,7 +202,9 @@ export class Spel {
   rand(p, r) { const ax = Math.abs(p.x), az = Math.abs(p.z), cx = L - HOEK, cz = B - HOEK, R = HOEK - r; if (ax > cx && az > cz) { const d = hyp(ax - cx, az - cz); if (d > R) { p.x = Math.sign(p.x) * (cx + (ax - cx) / d * R); p.z = Math.sign(p.z) * (cz + (az - cz) / d * R); } } else { p.x = kl(p.x, -L + r, L - r); p.z = kl(p.z, -B + r, B - r); } }
   dribbel(dt) { const b = this.bal, p = b.van, v = hyp(p.vx, p.vz), tik = 0.16 * Math.sin(this.t * 13) * kl(v / 8, 0, 1), f = 1.42 + v * 0.03 + tik, x = p.x + Math.sin(p.yaw) * f, z = p.z + Math.cos(p.yaw) * f, k = Math.min(1, dt * 17), ox = b.x, oz = b.z; b.x += (kl(x, -L + BAL, L - BAL) - b.x) * k; b.z += (kl(z, -B + BAL, B - BAL) - b.z) * k; b.vx = (b.x - ox) / dt; b.vz = (b.z - oz) / dt; b.y += (BAL - b.y) * k; b.vy = 0; }
   vlieg(dt) {
-    const b = this.bal; b.los += dt; if (b.schot) { b.schot.tijd += dt; if (b.schot.tijd > b.schot.T + 0.5) b.schot = null; } if (b.naar && b.los > 2.2) b.naar = null;
+    const b = this.bal; b.los += dt;
+    if (b.magneet) { const m = b.magneet, p = m.p, dx = p.x - b.x, dz = p.z - b.z, d = hyp(dx, dz) || 1e-3, v = 15 + m.t * 30; m.t += dt; b.vx = dx / d * v; b.vz = dz / d * v; b.x += b.vx * dt; b.z += b.vz * dt; b.y += (0.9 + Math.min(1, d / 10) * 1.2 - b.y) * Math.min(1, dt * 6); b.vy = 0; if (d < 1.7 || m.t > 2) { b.magneet = null; b.naar = null; if (this.fase === 'spel') { p.stun = 0; this.pak(p); p.vast = 0.8; } } return; }
+    if (b.schot) { b.schot.tijd += dt; if (b.schot.tijd > b.schot.T + 0.5) b.schot = null; } if (b.naar && b.los > 2.2) b.naar = null;
     b.vz += b.krul * dt; b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const ax = Math.abs(b.x), s = Math.sign(b.x);
     if (b.y < BAL) { b.y = BAL; if (b.vy < -2.2) { this.meld('stuit', { v: -b.vy }); b.vy *= -0.55; } else b.vy = 0; const v = hyp(b.vx, b.vz), n = Math.max(0, v - ROL * dt); if (v > 0) { b.vx *= n / v; b.vz *= n / v; } b.krul = 0; }
     if (this.fase === 'doel') { // in het net
@@ -187,12 +220,12 @@ export class Spel {
   doelpunt(t) { const b = this.bal, S = b.schot, p = b.laatst; this.stand[t]++; this.laatsteDoel = t; this.fase = 'doel'; this.ft = 4.2; this.laad = null; this.traagT = 0.8; b.naar = null; b.krul = 0; this.meld('doel', { t, p, eigen: p && p.t !== t, geluk: !!(S && (S.paal || S.geraakt && S.q < 0.8)), perfect: !!S && S.q === 1, soort: S?.soort }); b.schot = null; }
   // wie raakt de bal, en wie pakt hem af
   duels(dt) {
-    const b = this.bal, S = b.schot;
+    const b = this.bal, S = b.schot; if (b.magneet) return;
     if (b.van) { const c = b.van; for (const p of this.ploeg(1 - c.t)) { if (!(p.dash > 0) || p.gepakt) continue; if (hyp(b.x - p.x - Math.sin(p.yaw) * 0.6, b.z - p.z - Math.cos(p.yaw) * 0.6) > 1.55) continue; p.gepakt = true; const lukt = rnd() < (c.vast > 0 ? 0.12 : p.t ? 0.56 + 0.14 * this.druk : 0.8); if (!lukt) { p.stun = 0.45; this.meld('mis', { p }); continue; } c.stun = 0.55; c.blind = 0.8; c.mik = 0; if (c === this.mens) this.laad = null; this.tel.onder[p.t]++; this.pak(p); p.vast = 0.9; this.meld('afgepakt', { p, c }); return; } return; }
     for (const p of this.sp) {
       if (p.blind > 0 || p.stun > 0.2) continue; const keeper = S && S.t !== p.t && p.y + 2.7 > b.y && this.keeperVan(p.t) === p, dx = b.x - p.x, dz = b.z - p.z;
       if (S && S.t !== p.t) { // een schot: tegenhouden met het lijf of met een duik
-        const r = keeper ? (p.duik ? 1.62 : 1.3) : 0.95; if (hyp(dx, dz) > r || b.y > p.y + (keeper ? 2.9 : 2.1)) continue; p.blind = 0.25; const v = hyp(b.vx, b.vy, b.vz), moeilijk = 0.93 - (v - 20) * 0.012 - (S.q === 1 ? 0.12 : 0) - (S.soort === 'aarde' ? 0.22 : 0) - (this.goud ? kl(this.klok / 90, 0, 0.45) : 0) + (p.t ? 0 : 0.05);
+        const r = keeper ? (p.duik ? 1.62 : 1.3) : 0.95; if (hyp(dx, dz) > r || b.y > p.y + (keeper ? 2.9 : 2.1)) continue; p.blind = 0.25; const v = hyp(b.vx, b.vy, b.vz), moeilijk = 0.93 - (v - 20) * 0.012 - (S.q === 1 ? 0.12 : 0) - ({ aarde: 0.22, teleport: 0.18, vuur: 0.12 }[S.soort] || 0) - (this.zon[S.t] > 0 ? 0.5 : 0) - (this.goud ? kl(this.klok / 90, 0, 0.45) : 0) + (p.t ? 0 : 0.05);
         if (keeper && p.grijp > moeilijk) { S.geraakt = true; b.vx *= 0.72; b.vy = Math.abs(b.vy) * 0.4 + 1; if (S.soort === 'aarde') { p.stun = 1; p.vx = Math.sign(b.vx) * 5; } this.meld('glipt', { p }); continue; }
         this.tel.red[p.t]++; if (keeper) this.meld('redding', { p, v }); if (v < 19.5 && keeper || v < 13) { this.pak(p); p.vast = 1.2; return; } const n = Math.atan2(dx, dz), u = v * 0.38; S.geraakt = true; b.schot = null; b.krul = 0; b.laatst = p; b.vx = -Math.sign(b.vx) * u * (0.5 + rnd() * 0.5); b.vz = Math.sin(n) * u * 0.4 + (rnd() - 0.5) * 9; b.vy = 2 + rnd() * 3; return; }
       if (S) continue; const mijn = b.naar === p, v = hyp(b.vx, b.vz), r = mijn ? 1.95 : p.dash > 0 ? 1.8 : b.naar && b.naar.t !== p.t ? 1.25 : 1.5; if (hyp(b.x - p.x - Math.sin(p.yaw) * 0.55, b.z - p.z - Math.cos(p.yaw) * 0.55) > r || b.y > (mijn ? 2.5 : 1.7) + p.y) continue;

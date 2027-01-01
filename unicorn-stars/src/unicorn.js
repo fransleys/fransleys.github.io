@@ -3,13 +3,16 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone } from '../vendor/SkeletonUtils.js';
 import { standaard, alsTextuur } from './teken.js';
 import { haalBuffer, haalTextuur } from './laden.js';
+import { tooi, VACHT } from './tooi.js';
 export const tex = async (u, srgb) => { const t = await haalTextuur(u); t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 export const glb = async u => new GLTFLoader().parseAsync(await haalBuffer(u), '');
 const kinds = {}; export const riders = {};
 // waar het teken komt, gemeten op het lijf in rust: x, y en grootte voor schouder en bil
 export const PLEK = { telekinese: [[0.166, -0.05, 0.215], [-0.152, -0.055, 0.235]], licht: [[0.166, -0.05, 0.215], [-0.152, -0.055, 0.235]], aarde: [[0.205, -0.135, 0.2], [-0.16, -0.06, 0.235]] };
+// Drie unicorns die uit de eerste modellen gemaakt zijn: zelfde skelet, maar een eigen vacht, manen en versiering (zie tooi.js)
+export const VAN = { teleport: 'licht', ijs: 'licht', vuur: 'aarde' }, SOORT = { aarde: 1, licht: 2, teleport: 3, ijs: 4, vuur: 5 }; for (const k in VAN) PLEK[k] = PLEK[VAN[k]];
 const vast = {}; const basisTeken = k => vast[k] ||= standaard(k).map(alsTextuur);
-const SZ = 0.76, KRUIS = { ridder: -0.24, ninja: -0.235, astronaut: -0.225, piraat: -0.24 }, ZADEL = { telekinese: 0.005, licht: 0.005, aarde: 0.02 };
+const SZ = 0.76, KRUIS = { ridder: -0.24, ninja: -0.235, astronaut: -0.225, piraat: -0.24 }, ZADEL = { telekinese: 0.005, licht: 0.005, aarde: 0.02, teleport: 0.005, ijs: 0.005, vuur: 0.02 };
 const st = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 async function loadRider(n) {
   const b = `models/ruiter-${n}`, [g, map, mr, nm] = await Promise.all([glb(b + '.glb'), tex(b + '-color.jpg', true), tex(b + '-mr.jpg'), tex(b + '-normal.jpg')]);
@@ -36,37 +39,42 @@ export async function loadUnicorn() {
     const b = `models/unicorn-${k}`, [g, map, mr, nm] = await Promise.all([glb(b + '.glb'), tex(b + '-color.jpg', true), tex(b + '-mr.jpg'), tex(b + '-normal.jpg')]);
     herstel(g.animations); kinds[k] = { g, map, mr, nm }; if (k === 'telekinese') kinds.licht = { ...kinds.licht, g, nm };
   }), Promise.all([tex('models/unicorn-licht-color.jpg', true), tex('models/unicorn-licht-mr.jpg')]).then(([map, mr]) => { kinds.licht = { ...kinds.licht, map, mr }; }), ...['ridder', 'ninja', 'astronaut', 'piraat'].map(loadRider)]);
+  for (const k in VAN) kinds[k] = kinds[VAN[k]];
 }
 export class Unicorn {
   constructor(kind = 'telekinese', hue = 0) {
     this.root = new T.Group(); this.scaler = new T.Group(); this.scaler.scale.setScalar(2.1); this.root.add(this.scaler);
-    this.u = { hue: { value: hue }, glow: { value: 0.25 }, soort: { value: 0 }, da: { value: null }, db: { value: null }, pa: { value: new T.Vector3() }, pb: { value: new T.Vector3() }, gloei: { value: 1 } }; this.air = 0; this.cheer = 0; this.setKind(kind);
+    this.u = { hue: { value: hue }, glow: { value: 0.25 }, soort: { value: 0 }, da: { value: null }, db: { value: null }, pa: { value: new T.Vector3() }, pb: { value: new T.Vector3() }, gloei: { value: 1 }, tijd: { value: 0 }, kracht: { value: 0 } }; this.air = 0; this.cheer = 0; this.setKind(kind);
   }
   setKind(kind) {
     if (this.kind === kind) return;
-    const src = kinds[kind], rn = this.rn; this.kind = kind; this.rust = null; this.u.soort.value = { aarde: 1, licht: 2 }[kind] || 0; this.u.pa.value.set(...PLEK[kind][0]); this.u.pb.value.set(...PLEK[kind][1]); this.setTeken(null);
-    if (this.body) { this.setRider(null); this.mixer.stopAllAction(); this.body.removeFromParent(); this.mat.dispose(); }
+    const src = kinds[kind], rn = this.rn; this.kind = kind; this.rust = null; this.u.soort.value = SOORT[kind] || 0; this.u.pa.value.set(...PLEK[kind][0]); this.u.pb.value.set(...PLEK[kind][1]); this.setTeken(null);
+    if (this.body) { this.setRider(null); this.mixer.stopAllAction(); this.body.removeFromParent(); this.mat.dispose(); this.pracht?.weg(); this.pracht = null; }
     this.body = clone(src.g.scene); this.body.position.y = 0.5; this.scaler.add(this.body);
     const m = this.mat = new T.MeshStandardMaterial({ map: src.map, metalnessMap: src.mr, roughnessMap: src.mr, normalMap: src.nm, metalness: 0.75, roughness: 1 });
     m.onBeforeCompile = s => {
-      s.uniforms.uHue = this.u.hue; s.uniforms.uGlow = this.u.glow; s.uniforms.uSoort = this.u.soort; for (const [a, b] of [['uDa', 'da'], ['uDb', 'db'], ['uPa', 'pa'], ['uPb', 'pb'], ['uGloei', 'gloei']]) s.uniforms[a] = this.u[b];
+      s.uniforms.uHue = this.u.hue; s.uniforms.uGlow = this.u.glow; s.uniforms.uSoort = this.u.soort; for (const [a, b] of [['uDa', 'da'], ['uDb', 'db'], ['uPa', 'pa'], ['uPb', 'pb'], ['uGloei', 'gloei'], ['uTijd', 'tijd'], ['uKracht', 'kracht']]) s.uniforms[a] = this.u[b];
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRust, vRn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRust = position; vRn = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uHue; uniform float uGlow; uniform float uSoort, uGloei; uniform sampler2D uDa, uDb; uniform vec3 uPa, uPb; varying vec3 vRust, vRn; float gGlow, gBlad; vec4 gDec;
+        uniform float uHue; uniform float uGlow; uniform float uSoort, uGloei; uniform sampler2D uDa, uDb; uniform vec3 uPa, uPb; varying vec3 vRust, vRn; float gGlow, gBlad; vec4 gDec; vec3 gVuur; uniform float uTijd, uKracht;
+        ${VACHT}
         vec4 teken(sampler2D t, vec3 p) { vec2 q = (vRust.xy - p.xy) / p.z; if (vRust.z < 0.) q.x = -q.x; vec4 c = texture2D(t, q + .5); vec2 e = smoothstep(.5, .47, abs(q)); return vec4(c.rgb, c.a * e.x * e.y * step(.035, abs(vRust.z)) * smoothstep(.12, .38, vRn.z * sign(vRust.z))); }`).replace('#include <map_fragment>', `#include <map_fragment>
         { vec3 c = diffuseColor.rgb; gGlow = smoothstep(.08,.35,min(c.g,c.b)-c.r) * smoothstep(.3,.6,c.g);
-          gGlow = 0.; gBlad = uSoort > 1.5 ? smoothstep(.2, .5, c.r - c.b) : uSoort * smoothstep(.06, .3, c.g - max(c.r, c.b));
+          gGlow = 0.; bool nieuw = uSoort > 2.5; gVuur = vec3(0.); gBlad = uSoort > 4.5 || uSoort < 1.5 ? min(uSoort, 1.) * smoothstep(.06, .3, c.g - max(c.r, c.b)) : smoothstep(.2, .5, c.r - c.b);
+          if (nieuw) { c = vacht(c, vRust, vRn, gVuur); gBlad = 0.; }
           vec3 k = vec3(.57735); float cs = cos(uHue), sn = sin(uHue);
           vec3 h = c*cs + cross(k,c)*sn + k*dot(k,c)*(1.-cs);
-          diffuseColor.rgb = mix(max(h,0.), c, gGlow);
+          diffuseColor.rgb = mix(max(h,0.), c, gGlow); gVuur = max(gVuur*cs + cross(k,gVuur)*sn + k*dot(k,gVuur)*(1.-cs), 0.);
           vec4 a = teken(uDa, uPa), b = teken(uDb, uPb); gDec = a.a > b.a ? a : b; diffuseColor.rgb = mix(diffuseColor.rgb, gDec.rgb, gDec.a); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += gDec.rgb * gDec.a * uGloei * uGlow + diffuseColor.rgb * gBlad * max(0., uGlow - .3) * .7;`);
+        totalEmissiveRadiance += gDec.rgb * gDec.a * uGloei * uGlow + diffuseColor.rgb * gBlad * max(0., uGlow - .3) * .7 + gVuur * (.75 + uGlow * .6);`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        if (uSoort > 2.5) metalnessFactor *= .25;`);
     };
     this.bones = {};
     this.body.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.material = m; o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
     this.mixer = new T.AnimationMixer(this.body); this.act = {};
     for (const c of src.g.animations) { const a = this.act[c.name] = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'idle' ? 1 : 0); }
     this.w = { idle: 1, walk: 0, gallop: 0 }; if (rn) this.setRider(rn);
+    this.pracht = tooi(kind, this.bones, this.u);
   }
   // Eigen tekening (twee doeken) of het standaardteken
   setTeken(doeken, gloei = true) {
@@ -93,7 +101,7 @@ export class Unicorn {
   steigerOp() { this.steiger = 0.0001; }
   // speed in eenheden per seconde; air = 0..1 in de lucht
   update(dt, speed, air = 0) {
-    this.time = (this.time || 0) + dt; this.fast = (this.fast || 0) + (Math.min(1, speed / 14) - (this.fast || 0)) * Math.min(1, dt * 4);
+    this.time = (this.time || 0) + dt; this.u.tijd.value = this.time; this.pracht?.stap(dt, speed); this.fast = (this.fast || 0) + (Math.min(1, speed / 14) - (this.fast || 0)) * Math.min(1, dt * 4);
     const t = { idle: speed < 0.4 ? 1 : 0, walk: speed >= 0.4 && speed < 5 ? 1 : 0, gallop: speed >= 5 ? 1 : 0 };
     for (const n in t) { this.w[n] += (t[n] - this.w[n]) * Math.min(1, dt * 9); this.act[n].setEffectiveWeight(this.w[n]); }
     this.act.walk.setEffectiveTimeScale(T.MathUtils.clamp(speed / 1.2, 0.6, 3)); this.act.gallop.setEffectiveTimeScale(T.MathUtils.clamp(speed / 12.5, 0.7, 1.75) * (1 - air * 0.75));

@@ -1,6 +1,6 @@
 // Het plein als beginpunt: te voet of op je unicorn rondlopen, kiezen in de stal en de tent, en door een poort naar een spel.
 import * as T from 'three';
-import { bouwPlein, bordje, doek, POORTEN, STAL, TENT, KIST, BRON, VERF, bij } from './pleinbouw.js';
+import { bouwPlein, bordje, poortbord, doek, POORTEN, STAL, TENT, KIST, BRON, VERF, bij } from './pleinbouw.js';
 import { Unicorn } from './unicorn.js';
 import { Loper } from './loper.js';
 import * as G from './save.js';
@@ -107,7 +107,8 @@ export class Plein {
   // borden, sloten en lantaarns bijwerken met de voortgang
   ververs() {
     this.dieren.forEach((d, i) => { const open = G.openUnicorn(d.id); d.u.root.visible = d.id !== S.unicorn; d.slot.visible = !open; d.u.u.hue.value = open ? this.hue() : 0; d.u.mat.color.set(open ? '#ffffff' : '#2d2350'); d.u.mat.metalness = open ? 0.45 : 0; d.u.mat.envMapIntensity = 1.9; d.u.u.gloei.value = open ? 1 : 0; this.b.stallen[i].bord.tex.teken(bordje(d.id === S.unicorn && S.naam ? S.naam : UNI[d.id], open ? `Level ${G.levelVan(d.id)}` : '', d.id === S.unicorn ? '#0b8f88' : '#3a1a78')); });
-    this.b.stallen[3].bord.tex.teken(bordje('???', '', '#6b6478')); for (const l of this.poppen) { const open = G.openRuiter(l.id); l.l.root.visible = l.id !== S.ruiter; l.slot.visible = !open; l.l.donker(!open); }
+    for (const g of POORTEN) if (!g.dicht) { const n = G.teltNog(g.id); g.bord.tex.teken(poortbord(g.naam, n, G.PER_BOX)); }
+    for (const l of this.poppen) { const open = G.openRuiter(l.id); l.l.root.visible = l.id !== S.ruiter; l.slot.visible = !open; l.l.donker(!open); }
     const n = 5 - S.inBox, vol = S.boxen > 0; this.b.straal.visible = vol; this.b.kistbord.tex.teken(bordje('Box', vol ? (S.boxen > 1 ? `${S.boxen} boxen klaar!` : 'klaar om te openen!') : `nog ${n} ${n === 1 ? 'spelletje' : 'spelletjes'}`, vol ? '#0b8f88' : '#3a1a78')); this.b.lantaarns.forEach((s, i) => { const a = vol || i < S.inBox; s.material.color.set(a ? '#ffd84a' : '#8f86a8'); s.material.emissive.set(a ? '#ffb020' : '#000000'); s.material.emissiveIntensity = 0.8; });
     this.b.levelbord.tex.teken(bordje(`Level ${S.level}`, UNI[S.unicorn])); this.vorig = null;
   }

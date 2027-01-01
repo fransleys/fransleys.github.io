@@ -8,6 +8,9 @@ export const doek = (w, h, f) => { const c = document.createElement('canvas'); c
 export const letter = (x, t, cx, cy, maat, kleur, rand = 0, randkleur = '#26105a') => { x.font = `800 ${maat}px "Baloo 2", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; if (rand) { x.lineWidth = rand; x.strokeStyle = randkleur; x.strokeText(t, cx, cy); } x.fillStyle = kleur; x.fillText(t, cx, cy); };
 export const bordje = (tekst, onder = '', kl = '#3a1a78') => (x, w, h) => { x.fillStyle = '#ffc93c'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 58); x.fill(); x.fillStyle = kl; x.beginPath(); x.roundRect(18, 18, w - 36, h - 36, 46); x.fill(); let m = onder ? h * 0.46 : h * 0.62; x.font = `800 ${m}px "Baloo 2", system-ui, sans-serif`; const b = x.measureText(tekst).width; if (b > w - 100) m *= (w - 100) / b; letter(x, tekst, w / 2, onder ? h * 0.4 : h * 0.55, m, '#fff'); if (onder) letter(x, onder, w / 2, h * 0.75, h * 0.24, '#ffe08a'); };
 
+// Bord boven een poort: de gouden sterren tonen hoe vaak dit spel nog telt voor de box.
+export const poortbord = (tekst, over, max) => (x, w, h) => { bordje('', '', over ? '#3a1a78' : '#6b6478')(x, w, h); let m = h * 0.44; x.font = `800 ${m}px "Baloo 2", system-ui, sans-serif`; const b = x.measureText(tekst).width; if (b > w - 110) m *= (w - 110) / b; letter(x, tekst, w / 2, h * 0.37, m, '#fff'); for (let i = 0; i < max; i++) { const cx = w / 2 + (i - (max - 1) / 2) * h * 0.38, cy = h * 0.735, r = h * 0.155; x.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 5 * Math.PI - Math.PI / 2, q = k % 2 ? r * 0.48 : r; x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } x.closePath(); x.lineJoin = 'round'; x.lineWidth = h * 0.035; x.strokeStyle = x.fillStyle = i < over ? '#ffd23c' : 'rgba(0,0,0,.32)'; x.stroke(); x.fill(); } };
+
 // Bouwdoos: alles met hetzelfde materiaal wordt één geheel, zodat het toestel weinig hoeft te tekenen.
 export class Doos {
   constructor() { this.m = new Map(); this.o = new T.Object3D(); }
@@ -61,15 +64,15 @@ export function bouwPlein(props, rnd) {
   // kasteelschool aan het einde van de laan
   { const b = burcht.clone(); b.position.set(KASTEEL.x, 0.95, KASTEEL.z); b.rotation.y = Math.PI / 2; b.children[1].visible = true; b.children[2].visible = false; G.add(b); }
 
-  // ---------- stal: vier boxen, front open naar het plein ----------
-  { const g = new Doos(), B = 4.6, n = 4, br = B * n, dp = 7.5, h = 4.5; uit.stallen = [];
+  // ---------- stal: zes boxen, front open naar het plein ----------
+  { const g = new Doos(), B = 3.75, n = 6, br = B * n, dp = 7.5, h = 4.5; uit.stallen = [];
     g.blok(M.donker, 0, 0.06, -dp / 2, br, 0.12, dp); g.blok(M.roze, 0, h / 2, -dp, br, h, 0.4);
     for (const s of [-1, 1]) { g.blok(M.roze, s * br / 2, h / 2, -dp / 2, 0.4, h, dp); const d = new T.Shape(); d.moveTo(-dp / 2 - 0.2, 0); d.lineTo(0, 3.6); d.lineTo(dp / 2 + 0.2, 0); d.closePath(); g.zet(M.roze, new T.ExtrudeGeometry(d, { depth: 0.4, bevelEnabled: false }), s * br / 2 - 0.2, h, -dp / 2, 0, Math.PI / 2); }
     for (let i = 0; i <= n; i++) { const x = -br / 2 + i * B; g.blok(M.hout, x, h / 2, 0, 0.55, h, 0.55); g.blok(M.goud, x, h - 0.5, 0, 0.75, 0.25, 0.75); if (i && i < n) { g.blok(M.hout, x, 1, -dp / 2, 0.25, 2, dp); g.blok(M.wit, x, 2.05, -dp / 2, 0.4, 0.18, dp); } }
     g.blok(M.hout, 0, h - 0.1, 0, br + 0.6, 0.6, 0.6);
     for (const s of [-1, 1]) g.zet(M.dak, new T.BoxGeometry(br + 1.6, 0.35, 5.9), 0, h + 1.72, -dp / 2 + s * 2.35, s * 0.72); g.blok(M.goud, 0, h + 3.75, -dp / 2, br + 1.8, 0.35, 0.45);
-    for (let i = 0; i < n; i++) { const x = -br / 2 + (i + 0.5) * B; for (let k = 0; k < 16; k++) g.zet(M.hooi, new T.BoxGeometry(1.5, 0.12, 0.3), x + (rnd() - 0.5) * 3.4, 0.16 + rnd() * 0.1, -1 - rnd() * 5.6, 0, rnd() * 3, 0); g.zet(M.hooi, new T.CylinderGeometry(0.75, 0.75, 1.3, 14).rotateZ(Math.PI / 2), x + 1.4, 0.8, -6.3); g.zet(M.hout, new T.CylinderGeometry(0.55, 0.42, 0.8, 12), x - 1.7, 0.42, -5.9); g.zet(M.water, new T.CylinderGeometry(0.48, 0.48, 0.05, 12), x - 1.7, 0.8, -5.9);
-      const b = bord('', '', 3.7, 1); b.position.set(x, h - 0.45, 1.05); const q = bij(STAL, x, -0.4); uit.stallen.push({ x: q.x, z: q.z, yaw: STAL.yaw, voor: bij(STAL, x, 3.6), bord: b }); }
+    for (let i = 0; i < n; i++) { const x = -br / 2 + (i + 0.5) * B; for (let k = 0; k < 16; k++) g.zet(M.hooi, new T.BoxGeometry(1.5, 0.12, 0.3), x + (rnd() - 0.5) * 2.6, 0.16 + rnd() * 0.1, -1 - rnd() * 5.6, 0, rnd() * 3, 0); g.zet(M.hooi, new T.CylinderGeometry(0.75, 0.75, 1.3, 14).rotateZ(Math.PI / 2), x + 1.05, 0.8, -6.3); g.zet(M.hout, new T.CylinderGeometry(0.55, 0.42, 0.8, 12), x - 1.25, 0.42, -5.9); g.zet(M.water, new T.CylinderGeometry(0.48, 0.48, 0.05, 12), x - 1.25, 0.8, -5.9);
+      const b = bord('', '', 3.3, 0.95); b.position.set(x, h - 0.45, 1.05); const q = bij(STAL, x, -0.4); uit.stallen.push({ x: q.x, z: q.z, yaw: STAL.yaw, voor: bij(STAL, x, 3.6), bord: b }); }
     const o = plaats(g.klaar(), STAL.x, 0, STAL.z, STAL.yaw); for (const s of uit.stallen) o.add(s.bord); const t = bord('Stal', '', 5, 1.7); t.position.set(0, h + 2.6, 0.9); t.rotation.x = -0.12; o.add(t);
     uit.blokken.push({ ...STAL, a: br / 2 + 0.3, b0: -dp - 0.4, b1: 0.4, h: 8 }); }
 
@@ -119,7 +122,7 @@ export function bouwPlein(props, rnd) {
     if (p.id === 'schatten') { g.blok(M.hout, 0, 8.75, 0, 1.9, 0.9, 1.2); g.zet(M.hout, new T.CylinderGeometry(0.6, 0.6, 1.9, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), 0, 9.2, 0); g.blok(M.goud, 0, 9, 0.62, 0.4, 0.6, 0.12); }
     if (p.id === 'ontsnappen') { g.zet(M.goud, new T.TorusGeometry(0.55, 0.17, 10, 20), 0, 9.9, 0); g.blok(M.goud, 0, 8.8, 0, 0.26, 1.7, 0.26); g.blok(M.goud, 0.35, 8.25, 0, 0.6, 0.22, 0.2); g.blok(M.goud, 0.3, 8.7, 0, 0.45, 0.2, 0.2); }
     o.add(g.klaar()); if (!p.dicht) { const v = new T.Mesh(new T.ShapeGeometry(boogvorm(hw, y1), 22), stof(p)); v.renderOrder = 1; o.add(v); }
-    const b = bord(p.naam, p.dicht ? 'komt nog' : '', p.dicht ? 5 : 6.8, p.dicht ? 1.5 : 1.55, p.dicht ? '#6b6478' : '#3a1a78'); b.position.set(0, bordY, 0.5); if (p.dicht) b.position.y = 7.3; o.add(b); plaats(o, p.x, 0, p.z, p.yaw); p.groep = o; p.hw = hw; const c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const k of [-1, 1]) uit.cirkels.push([p.x + c * k * (hw + 0.9), p.z - s * k * (hw + 0.9), 0.9]); if (p.dicht) for (const k of [-1.5, 0, 1.5]) uit.cirkels.push([p.x + c * k, p.z - s * k, 1]);
+    const b = bord(p.naam, p.dicht ? 'komt nog' : '', p.dicht ? 5 : 6.8, p.dicht ? 1.5 : 1.55, p.dicht ? '#6b6478' : '#3a1a78'); b.position.set(0, bordY, 0.5); if (p.dicht) b.position.y = 7.3; o.add(b); plaats(o, p.x, 0, p.z, p.yaw); p.groep = o; p.bord = b; p.hw = hw; const c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const k of [-1, 1]) uit.cirkels.push([p.x + c * k * (hw + 0.9), p.z - s * k * (hw + 0.9), 0.9]); if (p.dicht) for (const k of [-1.5, 0, 1.5]) uit.cirkels.push([p.x + c * k, p.z - s * k, 1]);
   }
 
   // gouden pijl die toont waar je naartoe kan
