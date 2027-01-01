@@ -14,11 +14,13 @@ async function haal(naam, probeer) {
     }
   } finally { vrij(); }
 }
+// live krijgt elk bestand een versienummer mee, zodat een toestel nooit een oud model bij een nieuw spel gebruikt
+const versie = u => { const v = globalThis.VERSIES?.[u]; return v ? `${u}?v=${v}` : u; };
 export const haalBuffer = u => haal(u, async () => {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 30000);
-  try { const r = await fetch(u, { signal: stop.signal }); if (!r.ok) throw new Error(`fout ${r.status}`); return await r.arrayBuffer(); } finally { clearTimeout(t); }
+  try { const r = await fetch(versie(u), { signal: stop.signal }); if (!r.ok) throw new Error(`fout ${r.status}`); return await r.arrayBuffer(); } finally { clearTimeout(t); }
 });
-export const haalTextuur = u => haal(u, () => new Promise((ok, no) => new T.TextureLoader().load(u, ok, undefined, () => no(new Error('beeld niet geladen')))));
+export const haalTextuur = u => haal(u, () => new Promise((ok, no) => new T.TextureLoader().load(versie(u), ok, undefined, () => no(new Error('beeld niet geladen')))));
 // Eerst de mooiste instelling, daarna zuiniger voor toestellen die dat niet aankunnen.
 export function maakRenderer(canvas) {
   let fout;

@@ -64,7 +64,7 @@ function menu(van = laatste) {
   if (!(S.gekozen && S.naam && S.ruiter && S.ruiterNaam)) { plein.open('zelfde'); kies(); return; }
   mode = 'plein'; plein.open(van); drawMenu(); show('hud'); if (van === null) { hint(`Hallo ${S.ruiterNaam}! ${S.naam} staat in de stal.`, 9); if (S.gespeeld > 2 && !S.sterUitleg) { S.sterUitleg = true; G.save(); setTimeout(() => { if (mode === 'plein') hint('Sterren boven de poort: zo vaak telt dat spel nog voor je box. Wissel dus af!', 10); }, 9500); } else if (!S.gekeken) setTimeout(() => { if (mode === 'plein' && !S.gekeken) hint('Sleep over het beeld om rond te kijken.', 7); }, 9500); } else if (S.boxen && van !== 'zelfde') hint('Er staat een box klaar op het plein!', 6); else if (van !== 'zelfde') hint('', 0);
 }
-const flits = fn => { mode = 'wacht'; $('flits').classList.add('aan'); setTimeout(() => { fn(); requestAnimationFrame(() => requestAnimationFrame(() => $('flits').classList.remove('aan'))); }, 330); };
+const flits = fn => { mode = 'wacht'; $('flits').classList.add('aan'); setTimeout(() => { try { fn(); } catch (e) { console.error(e); try { stopVoetbal(); menu('zelfde'); hint('Oei, dat spel wou niet starten. Herlaad de pagina en probeer opnieuw.', 10); } catch { location.reload(); } } requestAnimationFrame(() => requestAnimationFrame(() => $('flits').classList.remove('aan'))); }, 330); };
 let hintT = 0; function hint(t, sec = 5) { $('raad').textContent = t; $('papa').classList.toggle('aan', !!t); clearTimeout(hintT); if (sec) hintT = setTimeout(() => $('papa').classList.remove('aan'), sec * 1000); }
 const roep = {
   poort(id) {
