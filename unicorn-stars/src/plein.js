@@ -13,15 +13,15 @@ export class Plein {
   constructor(scene, W, me, hue, roep) {
     this.me = me; this.roep = roep; this.hue = hue; this.b = bouwPlein(W.props, W.rnd); this.W = W; scene.add(this.b.groep); this.t = 0; this.kisten = new Kisten(this.b.groep, W, G, roep);
     this.p = { x: 0, z: 30, y: 0, vy: 0, yaw: Math.PI, v: 0 }; this.op = false; this.cam = Math.PI; this.paard = { x: 0, z: 0, yaw: 0, v: 0, komt: false }; this.doel = null; this.dicht = null; this.stil = 0; this.camP = new T.Vector3(); this.camL = new T.Vector3(); this.vlucht = 0;
-    this.loper = new Loper(S.ruiter || 'ridder'); scene.add(this.loper.root);
-    this.dieren = G.UNICORNS.map((k, i) => { const u = new Unicorn(k.id, 0), s = this.b.stallen[i]; u.root.position.set(s.x, 0.12, s.z); u.root.rotation.y = s.yaw - Math.PI / 2; this.b.groep.add(u.root); return { id: k.id, u, s }; });
+    this.loper = new Loper(S.ruiter || 'ridder'); this.loper.pak(); scene.add(this.loper.root);
+    this.dieren = G.UNICORNS.map((k, i) => { const u = new Unicorn(k.id), s = this.b.stallen[i]; u.root.position.set(s.x, 0.12, s.z); u.root.rotation.y = s.yaw - Math.PI / 2; this.b.groep.add(u.root); return { id: k.id, u, s }; });
     this.poppen = G.RUITERS.map((k, i) => { const l = new Loper(k.id), s = this.b.voetstuk[i]; l.root.position.set(s.x, s.y, s.z); l.root.rotation.y = s.yaw - Math.PI / 2; this.b.groep.add(l.root); return { id: k.id, l, s }; });
     const slot = doek(128, 128, x => { x.lineWidth = 15; x.strokeStyle = '#fff'; x.beginPath(); x.arc(64, 48, 24, Math.PI, 0); x.moveTo(40, 48); x.lineTo(40, 66); x.moveTo(88, 48); x.lineTo(88, 66); x.stroke(); x.fillStyle = '#ffc93c'; x.beginPath(); x.roundRect(24, 60, 80, 58, 15); x.fill(); x.fillStyle = '#4a2500'; x.beginPath(); x.arc(64, 88, 9, 0, 7); x.fill(); }), sm = new T.SpriteMaterial({ map: slot, transparent: true, toneMapped: false, fog: false });
     for (const o of [...this.dieren, ...this.poppen]) { o.slot = new T.Sprite(sm); o.slot.scale.setScalar(1.15); o.slot.position.set(o.s.x + Math.sin(o.s.yaw) * (o.u ? 1.6 : 0.9), o.u ? 2.1 : 2.4, o.s.z + Math.cos(o.s.yaw) * (o.u ? 1.6 : 0.9)); this.b.groep.add(o.slot); }
     // plekken waar je iets kan doen
     this.plek = [...POORTEN.map(p => ({ soort: 'poort', id: p.id, p, x: p.x + Math.sin(p.yaw) * 4, z: p.z + Math.cos(p.yaw) * 4, r: p.dicht ? 5.5 : 0, top: 6 })),
       ...this.dieren.map(d => ({ soort: 'dier', id: d.id, x: d.s.voor.x, z: d.s.voor.z, r: 3, top: 2 })), ...this.poppen.map(d => ({ soort: 'pop', id: d.id, x: d.s.voor.x, z: d.s.voor.z, r: 2, top: 2, tx: d.s.x, tz: d.s.z })),
-      { soort: 'kist', x: KIST.x, z: KIST.z + 6, r: 8.2, mx: KIST.x, mz: KIST.z, top: 2.5 }, { soort: 'bron', x: BRON.x - 2.5, z: BRON.z + 3.6, r: 6, mx: BRON.x, mz: BRON.z, top: 4 }, { soort: 'verf', ...(({ x, z }) => ({ x, z }))(bij(VERF, 0, 3.6)), r: 3.6, top: 3 }];
+      { soort: 'kist', x: KIST.x, z: KIST.z + 6, r: 8.2, mx: KIST.x, mz: KIST.z, top: 2.5 }, { soort: 'bron', x: BRON.x - 4.4, z: BRON.z + 0.6, r: 4.6, mx: BRON.x, mz: BRON.z, top: 4 }, { soort: 'verf', ...(({ x, z }) => ({ x, z }))(bij(VERF, 0, 3.6)), r: 3.6, top: 3 }];
     this.weg();
   }
   weg() { this.aan = false; this.b.groep.visible = false; this.loper.root.visible = false; }
@@ -108,7 +108,7 @@ export class Plein {
   }
   // borden, sloten en lantaarns bijwerken met de voortgang
   ververs() {
-    this.dieren.forEach((d, i) => { const open = G.openUnicorn(d.id); d.u.root.visible = d.id !== S.unicorn; d.slot.visible = !open; d.u.u.hue.value = open ? this.hue() : 0; d.u.mat.color.set(open ? '#ffffff' : '#2d2350'); d.u.mat.metalness = open ? 0.45 : 0; d.u.mat.envMapIntensity = 1.9; d.u.u.gloei.value = open ? 1 : 0; this.b.stallen[i].bord.tex.teken(bordje(d.id === S.unicorn && S.naam ? S.naam : UNI[d.id], open ? `Level ${G.levelVan(d.id)}` : '', d.id === S.unicorn ? '#0b8f88' : '#3a1a78')); });
+    this.dieren.forEach((d, i) => { const open = G.openUnicorn(d.id); d.u.root.visible = d.id !== S.unicorn; d.slot.visible = !open; d.u.kleur(open ? this.hue() : 'violet'); d.u.mat.color.set(open ? '#ffffff' : '#2d2350'); d.u.mat.metalness = open ? 0.45 : 0; d.u.mat.envMapIntensity = 1.9; d.u.u.gloei.value = open ? 1 : 0; this.b.stallen[i].bord.tex.teken(bordje(d.id === S.unicorn && S.naam ? S.naam : UNI[d.id], open ? `Level ${G.levelVan(d.id)}` : '', d.id === S.unicorn ? '#0b8f88' : '#3a1a78')); });
     for (const g of POORTEN) if (!g.dicht) { const n = G.teltNog(g.id); g.bord.tex.teken(poortbord(g.naam, n, G.PER_BOX)); }
     for (const l of this.poppen) { const open = G.openRuiter(l.id); l.l.root.visible = l.id !== S.ruiter; l.slot.visible = !open; l.l.donker(!open); }
     const n = 5 - S.inBox, vol = S.boxen > 0; this.b.straal.visible = vol; this.b.kistbord.tex.teken(bordje('Box', vol ? (S.boxen > 1 ? `${S.boxen} boxen klaar!` : 'klaar om te openen!') : `nog ${n} ${n === 1 ? 'spelletje' : 'spelletjes'}`, vol ? '#0b8f88' : '#3a1a78')); this.b.lantaarns.forEach((s, i) => { const a = vol || i < S.inBox; s.material.color.set(a ? '#ffd84a' : '#8f86a8'); s.material.emissive.set(a ? '#ffb020' : '#000000'); s.material.emissiveIntensity = 0.8; });

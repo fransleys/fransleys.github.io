@@ -1,17 +1,10 @@
-const TAAL = [['nl-BE', 'nl-NL', 'nl'], ['en-GB', 'en-US', 'en'], ['es-ES', 'es-MX', 'es']];
-const RAAR = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley/i, FIJN = /samantha|daniel|kate|serena|m[oó]nica|paulina|marisol|ellen|xander|claire|google|natural|enhanced|premium|verbeterd/i;
-const S = typeof speechSynthesis === 'undefined' ? null : speechSynthesis; let stemmen = [], nu = null, aan = true;
-const haal = () => { try { stemmen = S ? S.getVoices() : []; } catch { stemmen = []; } }; haal(); try { S?.addEventListener?.('voiceschanged', haal); } catch { /* oudere browser */ }
-const code = v => v.lang.replace('_', '-');
-function stem(t) { if (!stemmen.length) haal(); const punt = v => TAAL[t].findIndex(c => code(v).startsWith(c)) * 4 + (FIJN.test(v.name) ? 0 : 2) + (v.localService ? 0 : 1); return stemmen.filter(v => code(v).startsWith(TAAL[t][2]) && !RAAR.test(v.name)).sort((a, b) => punt(a) - punt(b))[0] || null; }
+import { laadStem, speelStem, stilStem } from './audio.js';
+const MAP = ['nl', 'en', 'es'], klanken = new Map(); let aan = true, beurt = 0;
+const naam = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const haal = (tekst, t) => { const k = MAP[t] + '/' + naam(tekst); let p = klanken.get(k); if (!p) { p = laadStem(`audio/taal/${k}.mp3`).then(b => { p.b = b; return b; }); klanken.set(k, p); p.catch(() => klanken.delete(k)); } return p; };
 export const zetAan = v => { aan = v; if (!v) stil(); };
-export const kan = t => aan && !!stem(t);
-export function stil() { nu = null; try { S?.cancel(); } catch { /* */ } }
-export function zeg(tekst, t, klaar = () => {}) {
-  const v = aan && S ? stem(t) : null; if (!v) { klaar(); return false; }
-  try {
-    if (S.speaking || S.pending) S.cancel(); const u = new SpeechSynthesisUtterance(tekst.replace(/[¡¿]/g, '')); let gedaan = false; const af = () => { if (gedaan) return; gedaan = true; if (nu === u) nu = null; klaar(); };
-    u.voice = v; u.lang = code(v); u.rate = 0.82; u.pitch = 1.05; u.onend = u.onerror = af; setTimeout(af, 6000); nu = u; S.speak(u); return true;
-  } catch { klaar(); return false; }
-}
-export const stemInfo = () => TAAL.map((_, t) => stem(t)?.name || '');
+export const kan = () => aan;
+export function stil() { beurt++; stilStem(); }
+export async function klaarzetten(teksten, t) { const houd = new Set(teksten.map(w => MAP[t] + '/' + naam(w))); for (const k of klanken.keys()) if (!houd.has(k)) klanken.delete(k); const l = [...teksten]; await Promise.all([0, 1, 2, 3].map(async () => { while (l.length) { try { await haal(l.shift(), t); } catch { /* dan zonder klank */ } } })); }
+export function zeg(tekst, t) { if (!aan) return; const nr = ++beurt, p = haal(tekst, t), nu = performance.now(); if (p.b) { speelStem(p.b); return; } p.then(b => { if (nr === beurt && performance.now() - nu < 1500) speelStem(b); }).catch(() => {}); }
+export const stand = () => [...klanken].map(([k, p]) => k + (p.b ? '' : '?'));

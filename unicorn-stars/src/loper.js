@@ -1,6 +1,6 @@
 // De ruiter te voet. De modellen zitten in rijhouding; hier krijgen ze een skelet, zodat ze kunnen staan, stappen en lopen.
 import * as T from 'three';
-import { riders } from './unicorn.js';
+import { riders, kleed } from './unicorn.js';
 const V = (x, y, z) => new T.Vector3(x, y, z);
 // gewrichten in het model: schouder, elleboog, hand, heup, knie, enkel (x vooruit, y omhoog, z opzij)
 const LIJF = {
@@ -39,11 +39,13 @@ export class Loper {
   zet(n) {
     if (this.n === n) return; if (this.mesh) { this.mesh.removeFromParent(); this.mesh.skeleton.dispose(); this.mat.dispose(); }
     const s = this.s = skelet(n), r = riders[n], bot = (ouder, o, x, y, z) => { const c = new T.Bone(); c.position.set(x - o.x, y - o.y, z - o.z); ouder?.add(c); c.r = V(x, y, z); return c; }; this.n = n;
-    this.mat = new T.MeshStandardMaterial({ map: r.map, metalnessMap: r.mr, roughnessMap: r.mr, normalMap: r.nm, metalness: 0.7, roughness: 1, side: T.DoubleSide });
+    this.mat = new T.MeshStandardMaterial({ map: r.map, metalnessMap: r.mr, roughnessMap: r.mr, normalMap: r.nm, metalness: 0.7, roughness: 1, side: T.DoubleSide }); kleed(this.mat, n, this.eigen);
     const O = V(), romp = bot(null, O, s.heup.x, s.heup.y, 0), hoofd = bot(romp, romp.r, s.sch.x, s.sch.y + 0.09, 0), l = [romp, hoofd];
     for (const k of [1, -1]) { const ba = bot(romp, romp.r, s.sch.x, s.sch.y, s.sch.z * k), oa = bot(ba, ba.r, s.elb.x, s.elb.y, s.elb.z * k), bb = bot(romp, romp.r, s.heup.x, s.heup.y, s.heup.z * k), ob = bot(bb, bb.r, s.knie.x, s.knie.y, s.knie.z * k), vt = bot(ob, ob.r, s.enkel.x, s.enkel.y, s.enkel.z * k); l.push(ba, oa, bb, ob, vt); }
     this.b = l; const m = this.mesh = new T.SkinnedMesh(s.geo, this.mat); m.add(romp); m.updateMatrixWorld(true); m.bind(new T.Skeleton(l)); m.castShadow = true; m.frustumCulled = false; m.scale.setScalar(1.6); this.root.add(m); this.update(0, 0);
   }
+  // je eigen ruiter draagt het pak dat je koos
+  pak() { this.eigen = true; kleed(this.mat, this.n, true); }
   donker(v) { this.mat.color.set(v ? '#43306e' : '#ffffff'); this.mat.metalness = v ? 0 : 0.7; }
   // laat een ledemaat (twee botten) in twee richtingen wijzen
   _lid(i, k, r0, r1, r2, h1, h2, z1, z2) {

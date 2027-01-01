@@ -1,3 +1,4 @@
+import { tint, pakVan } from './save.js';
 import * as T from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone } from '../vendor/SkeletonUtils.js';
@@ -6,6 +7,7 @@ import { haalBuffer, haalTextuur } from './laden.js';
 import { tooi, VACHT } from './tooi.js';
 export const tex = async (u, srgb) => { const t = await haalTextuur(u); t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 export const glb = async u => new GLTFLoader().parseAsync(await haalBuffer(u), '');
+const pakken = {}; export function kleed(mat, n, eigen) { const p = eigen && pakVan(n), k = n + '-' + p; mat.userData.pak = p || ''; mat.map = pakken[k] || riders[n].map; if (p && !pakken[k]) tex(`models/ruiter-${k}.jpg`, true).then(t => { pakken[k] = t; if (mat.userData.pak === p) mat.map = t; }).catch(() => {}); }
 const kinds = {}; export const riders = {};
 export const PLEK = { telekinese: [[0.166, -0.05, 0.215], [-0.152, -0.055, 0.235]], licht: [[0.166, -0.05, 0.215], [-0.152, -0.055, 0.235]], aarde: [[0.205, -0.135, 0.2], [-0.16, -0.06, 0.235]] };
 export const VAN = { teleport: 'licht', ijs: 'licht', vuur: 'aarde' }, SOORT = { aarde: 1, licht: 2, teleport: 3, ijs: 4, vuur: 5 }; for (const k in VAN) PLEK[k] = PLEK[VAN[k]];
@@ -39,21 +41,22 @@ export async function loadUnicorn() {
   for (const k in VAN) kinds[k] = kinds[VAN[k]];
 }
 export class Unicorn {
-  constructor(kind = 'telekinese', hue = 0) {
+  constructor(kind = 'telekinese', skin = 'violet') {
     this.root = new T.Group(); this.root.userData.beweegt = 1; this.scaler = new T.Group(); this.scaler.scale.setScalar(2.1); this.root.add(this.scaler);
-    this.u = { hue: { value: hue }, glow: { value: 0.25 }, soort: { value: 0 }, da: { value: null }, db: { value: null }, pa: { value: new T.Vector3() }, pb: { value: new T.Vector3() }, gloei: { value: 1 }, tijd: { value: 0 }, kracht: { value: 0 } }; this.air = 0; this.cheer = 0; this.setKind(kind);
+    this.skin = skin; this.u = { hue: { value: 0 }, helder: { value: 1 }, glow: { value: 0.25 }, soort: { value: 0 }, da: { value: null }, db: { value: null }, pa: { value: new T.Vector3() }, pb: { value: new T.Vector3() }, gloei: { value: 1 }, tijd: { value: 0 }, kracht: { value: 0 } }; this.air = 0; this.cheer = 0; this.setKind(kind);
   }
+  kleur(skin) { this.skin = skin; const [h, l] = tint(this.kind, skin); this.u.hue.value = h; this.u.helder.value = l; }
   setKind(kind) {
     if (this.kind === kind) return;
-    const src = kinds[kind], rn = this.rn; this.kind = kind; this.rust = null; this.u.soort.value = SOORT[kind] || 0; this.u.pa.value.set(...PLEK[kind][0]); this.u.pb.value.set(...PLEK[kind][1]); this.setTeken(null);
+    const src = kinds[kind], rn = this.rn; this.kind = kind; this.rust = null; this.u.soort.value = SOORT[kind] || 0; this.u.pa.value.set(...PLEK[kind][0]); this.u.pb.value.set(...PLEK[kind][1]); this.setTeken(null); this.kleur(this.skin);
     if (this.body) { this.setRider(null); this.mixer.stopAllAction(); this.body.removeFromParent(); this.mat.dispose(); this.pracht?.weg(); this.pracht = null; }
     this.body = clone(src.g.scene); this.body.position.y = 0.5; this.scaler.add(this.body);
     const m = this.mat = new T.MeshStandardMaterial({ map: src.map, metalnessMap: src.mr, roughnessMap: src.mr, normalMap: src.nm, metalness: 0.75, roughness: 1 });
     m.onBeforeCompile = s => {
-      s.uniforms.uHue = this.u.hue; s.uniforms.uGlow = this.u.glow; s.uniforms.uSoort = this.u.soort; for (const [a, b] of [['uDa', 'da'], ['uDb', 'db'], ['uPa', 'pa'], ['uPb', 'pb'], ['uGloei', 'gloei'], ['uTijd', 'tijd'], ['uKracht', 'kracht']]) s.uniforms[a] = this.u[b];
+      s.uniforms.uHue = this.u.hue; s.uniforms.uHelder = this.u.helder; s.uniforms.uGlow = this.u.glow; s.uniforms.uSoort = this.u.soort; for (const [a, b] of [['uDa', 'da'], ['uDb', 'db'], ['uPa', 'pa'], ['uPb', 'pb'], ['uGloei', 'gloei'], ['uTijd', 'tijd'], ['uKracht', 'kracht']]) s.uniforms[a] = this.u[b];
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRust, vRn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRust = position; vRn = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uHue; uniform float uGlow; uniform float uSoort, uGloei; uniform sampler2D uDa, uDb; uniform vec3 uPa, uPb; varying vec3 vRust, vRn; float gGlow, gBlad; vec4 gDec; vec3 gVuur; uniform float uTijd, uKracht;
+        uniform float uHue, uHelder; uniform float uGlow; uniform float uSoort, uGloei; uniform sampler2D uDa, uDb; uniform vec3 uPa, uPb; varying vec3 vRust, vRn; float gGlow, gBlad; vec4 gDec; vec3 gVuur; uniform float uTijd, uKracht;
         ${VACHT}
         vec4 teken(sampler2D t, vec3 p) { vec2 q = (vRust.xy - p.xy) / p.z; if (vRust.z < 0.) q.x = -q.x; vec4 c = texture2D(t, q + .5); vec2 e = smoothstep(.5, .47, abs(q)); return vec4(c.rgb, c.a * e.x * e.y * step(.035, abs(vRust.z)) * smoothstep(.12, .38, vRn.z * sign(vRust.z))); }`).replace('#include <map_fragment>', `#include <map_fragment>
         { vec3 c = diffuseColor.rgb; gGlow = smoothstep(.08,.35,min(c.g,c.b)-c.r) * smoothstep(.3,.6,c.g);
@@ -61,7 +64,7 @@ export class Unicorn {
           if (nieuw) { c = vacht(c, vRust, vRn, gVuur); gBlad = 0.; }
           vec3 k = vec3(.57735); float cs = cos(uHue), sn = sin(uHue);
           vec3 h = c*cs + cross(k,c)*sn + k*dot(k,c)*(1.-cs);
-          diffuseColor.rgb = mix(max(h,0.), c, gGlow); gVuur = max(gVuur*cs + cross(k,gVuur)*sn + k*dot(k,gVuur)*(1.-cs), 0.);
+          h = max(h, 0.); { float mx = max(h.r, max(h.g, h.b)), sat = (mx - min(h.r, min(h.g, h.b))) / max(mx, .001); h *= mix(1., uHelder, smoothstep(.25, .6, sat)); } diffuseColor.rgb = mix(h, c, gGlow); gVuur = max(gVuur*cs + cross(k,gVuur)*sn + k*dot(k,gVuur)*(1.-cs), 0.);
           vec4 a = teken(uDa, uPa), b = teken(uDb, uPb); gDec = a.a > b.a ? a : b; diffuseColor.rgb = mix(diffuseColor.rgb, gDec.rgb, gDec.a); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += gDec.rgb * gDec.a * uGloei * uGlow + diffuseColor.rgb * gBlad * max(0., uGlow - .3) * .7 + gVuur * (.75 + uGlow * .6);`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         if (uSoort > 2.5) metalnessFactor *= .25;`);
@@ -88,7 +91,7 @@ export class Unicorn {
         attribute float flap; uniform float uT, uWind, uLean;`).replace('#include <begin_vertex>', `#include <begin_vertex>
         { float w = flap * uWind; transformed.x -= w * (.13 + .035 * sin(uT * 13. + position.y * 16.)); transformed.y += w * (.12 + .05 * sin(uT * 15. + position.x * 20.)); transformed.z += flap * .03 * sin(uT * 9. + position.y * 12.);
           float a = uLean * smoothstep(${(r.seat - 0.02).toFixed(3)}, .35, position.y), sy = ${r.seat.toFixed(3)}; vec2 q = vec2(transformed.x, transformed.y - sy); transformed.x = q.x * cos(a) - q.y * sin(a); transformed.y = sy + q.x * sin(a) + q.y * cos(a); }`); };
-    m.customProgramCacheKey = () => 'ruiter-' + n;
+    m.customProgramCacheKey = () => 'ruiter-' + n; kleed(m, n, this.speler);
     const mesh = new T.Mesh(r.geo, m); mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(SZ); mesh.position.y = -r.seat * SZ;
     this.rider = new T.Group(); this.rider.add(mesh); this.seat = new T.Vector3(-0.055, ZADEL[this.kind], 0).sub(new T.Vector3(-0.02, 0, 0)); this.rider.position.copy(this.seat); this.bones.spine.add(this.rider);
   }

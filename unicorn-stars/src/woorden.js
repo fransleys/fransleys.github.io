@@ -1,104 +1,107 @@
 // Woorden en zinnen voor het talenspel. Per regel: Nederlands|Engels|Spaans|plaatje. Een regel erbij zetten is genoeg om een woord toe te voegen.
 // Een vijfde stuk na het plaatje is de groep: foute antwoorden komen dan uit dezelfde groep (kleur bij kleur, getal bij getal).
-const lijst = t => t.trim().split('\n').map(r => r.split('|')).map(r => ({ id: r[0], t: r.slice(0, 3), beeld: r[3], groep: r[4] || '' }));
+// Nederlandse en Spaanse woorden krijgen hun lidwoord erbij: dat leer je best meteen mee.
+const los = t => { const k = t.replace(/^(De|Het|El|La|Las|Los) /, ''); return k[0].toUpperCase() + k.slice(1); };
+export const zonder = los;
+const lijst = t => t.trim().split('\n').map(r => r.split('|')).map(r => ({ id: los(r[0]), t: r.slice(0, 3), beeld: r[3], groep: r[4] || '' }));
 export const THEMAS = [
   { id: 'dieren', naam: 'Dieren', beeld: '🐶', l: lijst(`
-Hond|Dog|Perro|🐶
-Kat|Cat|Gato|🐱
-Paard|Horse|Caballo|🐴
-Vogel|Bird|Pájaro|🐦
-Vis|Fish|Pez|🐟
-Koe|Cow|Vaca|🐮
-Varken|Pig|Cerdo|🐷
-Schaap|Sheep|Oveja|🐑
-Konijn|Rabbit|Conejo|🐰
-Kikker|Frog|Rana|🐸
-Aap|Monkey|Mono|🐵
-Beer|Bear|Oso|🐻
-Leeuw|Lion|León|🦁
-Olifant|Elephant|Elefante|🐘
-Schildpad|Turtle|Tortuga|🐢
-Vlinder|Butterfly|Mariposa|🦋
-Bij|Bee|Abeja|🐝
-Slang|Snake|Serpiente|🐍
-Eend|Duck|Pato|🦆
-Draak|Dragon|Dragón|🐲`) },
+De hond|Dog|El perro|🐶
+De kat|Cat|El gato|🐱
+Het paard|Horse|El caballo|🐴
+De vogel|Bird|El pájaro|🐦
+De vis|Fish|El pez|🐟
+De koe|Cow|La vaca|🐮
+Het varken|Pig|El cerdo|🐷
+Het schaap|Sheep|La oveja|🐑
+Het konijn|Rabbit|El conejo|🐰
+De kikker|Frog|La rana|🐸
+De aap|Monkey|El mono|🐵
+De beer|Bear|El oso|🐻
+De leeuw|Lion|El león|🦁
+De olifant|Elephant|El elefante|🐘
+De schildpad|Turtle|La tortuga|🐢
+De vlinder|Butterfly|La mariposa|🦋
+De bij|Bee|La abeja|🐝
+De slang|Snake|La serpiente|🐍
+De eend|Duck|El pato|🦆
+De draak|Dragon|El dragón|🐲`) },
   { id: 'eten', naam: 'Eten', beeld: '🍎', l: lijst(`
-Appel|Apple|Manzana|🍎
-Banaan|Banana|Plátano|🍌
-Aardbei|Strawberry|Fresa|🍓
-Druiven|Grapes|Uvas|🍇
-Citroen|Lemon|Limón|🍋
-Brood|Bread|Pan|🍞
-Kaas|Cheese|Queso|🧀
-Melk|Milk|Leche|🥛
-Ei|Egg|Huevo|🥚
-Wortel|Carrot|Zanahoria|🥕
-Kip|Chicken|Pollo|🍗
-Rijst|Rice|Arroz|🍚
-Koekje|Cookie|Galleta|🍪
-Taart|Cake|Tarta|🎂
-IJsje|Ice cream|Helado|🍦
-Snoep|Candy|Caramelo|🍬
-Honing|Honey|Miel|🍯
-Soep|Soup|Sopa|🍲`) },
+De appel|Apple|La manzana|🍎
+De banaan|Banana|El plátano|🍌
+De aardbei|Strawberry|La fresa|🍓
+De druiven|Grapes|Las uvas|🍇
+De citroen|Lemon|El limón|🍋
+Het brood|Bread|El pan|🍞
+De kaas|Cheese|El queso|🧀
+De melk|Milk|La leche|🥛
+Het ei|Egg|El huevo|🥚
+De wortel|Carrot|La zanahoria|🥕
+De kip|Chicken|El pollo|🍗
+De rijst|Rice|El arroz|🍚
+Het koekje|Cookie|La galleta|🍪
+De taart|Cake|La tarta|🎂
+Het ijsje|Ice cream|El helado|🍦
+Het snoep|Candy|El caramelo|🍬
+De honing|Honey|La miel|🍯
+De soep|Soup|La sopa|🍲`) },
   { id: 'thuis', naam: 'Thuis', beeld: '🏠', l: lijst(`
-Huis|House|Casa|🏠
-Deur|Door|Puerta|🚪
-Stoel|Chair|Silla|🪑
-Bed|Bed|Cama|🛏️
-Boek|Book|Libro|📕
-Sleutel|Key|Llave|🔑
-Klok|Clock|Reloj|🕰️
-Lepel|Spoon|Cuchara|🥄
-Kaars|Candle|Vela|🕯️
-Rugzak|Backpack|Mochila|🎒
-Potlood|Pencil|Lápiz|✏️
-Schaar|Scissors|Tijeras|✂️
-Telefoon|Phone|Teléfono|📱
-Cadeau|Present|Regalo|🎁
-Ballon|Balloon|Globo|🎈
-Bal|Ball|Pelota|⚽
-Zeep|Soap|Jabón|🧼
-Teddybeer|Teddy bear|Osito|🧸`) },
+Het huis|House|La casa|🏠
+De deur|Door|La puerta|🚪
+De stoel|Chair|La silla|🪑
+Het bed|Bed|La cama|🛏️
+Het boek|Book|El libro|📕
+De sleutel|Key|La llave|🔑
+De klok|Clock|El reloj|🕰️
+De lepel|Spoon|La cuchara|🥄
+De kaars|Candle|La vela|🕯️
+De rugzak|Backpack|La mochila|🎒
+Het potlood|Pencil|El lápiz|✏️
+De schaar|Scissors|Las tijeras|✂️
+De telefoon|Phone|El teléfono|📱
+Het cadeau|Present|El regalo|🎁
+De ballon|Balloon|El globo|🎈
+De bal|Ball|La pelota|⚽
+De zeep|Soap|El jabón|🧼
+De teddybeer|Teddy bear|El osito|🧸`) },
   { id: 'buiten', naam: 'Buiten', beeld: '🌈', l: lijst(`
-Zon|Sun|Sol|☀️
-Maan|Moon|Luna|🌙
-Ster|Star|Estrella|⭐
-Wolk|Cloud|Nube|☁️
-Regen|Rain|Lluvia|🌧️
-Regenboog|Rainbow|Arcoíris|🌈
-Sneeuwman|Snowman|Muñeco de nieve|⛄
-Vuur|Fire|Fuego|🔥
-Boom|Tree|Árbol|🌳
-Bloem|Flower|Flor|🌻
-Berg|Mountain|Montaña|🏔️
-Strand|Beach|Playa|🏖️
-Kasteel|Castle|Castillo|🏰
-Fiets|Bike|Bicicleta|🚲
-Auto|Car|Coche|🚗
-Trein|Train|Tren|🚂
-Boot|Boat|Barco|⛵
-Vliegtuig|Plane|Avión|✈️
-Raket|Rocket|Cohete|🚀`) },
+De zon|Sun|El sol|☀️
+De maan|Moon|La luna|🌙
+De ster|Star|La estrella|⭐
+De wolk|Cloud|La nube|☁️
+De regen|Rain|La lluvia|🌧️
+De regenboog|Rainbow|El arcoíris|🌈
+De sneeuwman|Snowman|El muñeco de nieve|⛄
+Het vuur|Fire|El fuego|🔥
+De boom|Tree|El árbol|🌳
+De bloem|Flower|La flor|🌻
+De berg|Mountain|La montaña|🏔️
+Het strand|Beach|La playa|🏖️
+Het kasteel|Castle|El castillo|🏰
+De fiets|Bike|La bicicleta|🚲
+De auto|Car|El coche|🚗
+De trein|Train|El tren|🚂
+De boot|Boat|El barco|⛵
+Het vliegtuig|Plane|El avión|✈️
+De raket|Rocket|El cohete|🚀`) },
   { id: 'lijf', naam: 'Lijf en kleren', beeld: '👟', l: lijst(`
-Oog|Eye|Ojo|👁️
-Oor|Ear|Oreja|👂
-Neus|Nose|Nariz|👃
-Mond|Mouth|Boca|👄
-Tand|Tooth|Diente|🦷
-Hand|Hand|Mano|✋
-Voet|Foot|Pie|🦶
-Been|Leg|Pierna|🦵
-Schoen|Shoe|Zapato|👟
-Sok|Sock|Calcetín|🧦
-Broek|Trousers|Pantalón|👖
-Jurk|Dress|Vestido|👗
-Jas|Coat|Abrigo|🧥
-Hoed|Hat|Sombrero|🎩
-Bril|Glasses|Gafas|👓
-Sjaal|Scarf|Bufanda|🧣
-Kroon|Crown|Corona|👑`) },
+Het oog|Eye|El ojo|👁️
+Het oor|Ear|La oreja|👂
+De neus|Nose|La nariz|👃
+De mond|Mouth|La boca|👄
+De tand|Tooth|El diente|🦷
+De hand|Hand|La mano|✋
+De voet|Foot|El pie|🦶
+Het been|Leg|La pierna|🦵
+De schoen|Shoe|El zapato|👟
+De sok|Sock|El calcetín|🧦
+De broek|Trousers|El pantalón|👖
+De jurk|Dress|El vestido|👗
+De jas|Coat|El abrigo|🧥
+De hoed|Hat|El sombrero|🎩
+De bril|Glasses|Las gafas|👓
+De sjaal|Scarf|La bufanda|🧣
+De kroon|Crown|La corona|👑`) },
   { id: 'kleuren', naam: 'Kleuren en tellen', beeld: '🔴', l: lijst(`
 Rood|Red|Rojo|🔴|k
 Blauw|Blue|Azul|🔵|k

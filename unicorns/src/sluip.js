@@ -89,7 +89,7 @@ export class Ontsnap {
     for (const m of this.aarde || []) m.removeFromParent(); this.aarde = [];
   }
   begin(us, o) {
-    this.aan = true; this.g.visible = true; this.us = us; this.spel = new Sluip({ ...o, meld: (n, d) => this.meld(n, d) }); this._bouw(); const s = this.spel, K = s.K; this.held ||= new Loper(o.ruiter); this.held.zet(o.ruiter); if (!this.held.root.parent) this.g.add(this.held.root); this.held.root.visible = true; this.held.root.scale.setScalar(1.3); this.ruiter = o.ruiter; this.naam = o.naam;
+    this.aan = true; this.g.visible = true; this.us = us; this.spel = new Sluip({ ...o, meld: (n, d) => this.meld(n, d) }); this._bouw(); const s = this.spel, K = s.K; this.held ||= new Loper(o.ruiter); this.held.pak(); this.held.zet(o.ruiter); this.held.pak(); if (!this.held.root.parent) this.g.add(this.held.root); this.held.root.visible = true; this.held.root.scale.setScalar(1.3); this.ruiter = o.ruiter; this.naam = o.naam;
     const u = us.mijn; u.setRider(null); u.cheer = 0; u.roll = 0; u.root.visible = true; u.root.scale.setScalar(1); u.root.rotation.set(0, 0.5, 0); u.root.position.set(K.kooi.x, 0, K.kooi.z); us.babys.forEach((b, i) => { b.setRider(null); b.cheer = 0; b.roll = 0; b.root.visible = true; b.root.scale.setScalar(0.5); b.bones.head.scale.setScalar(1.32); });
     this.camP.set(0, 0, 0); this.schud = 0; this.zoom = 1; this.kijkT = 2.6; const c = this.W.sun.shadow.camera; Object.assign(c, { left: -19, right: 19, top: 19, bottom: -19 }); c.updateProjectionMatrix(); this.toon(); this.roep.geluid.sluipmuziek(true);
   }

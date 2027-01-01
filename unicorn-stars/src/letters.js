@@ -26,7 +26,7 @@ export class Letterspel {
   }
   stap(dt, s, d, v) {
     this.sets.forEach(p => p.tik(dt)); if (!this.aan) return; if (!this.nu) { if ((this.wacht -= dt) <= 0) this.volgende(s, v); return; }
-    const q = this.nu, p = q.poort; if (s < p.s) return; const i = d < -BAAN / 2 ? 0 : d > BAAN / 2 ? 2 : 1, w = this.woorden[this.i], juist = q.op[i] === q.g; this.nu = null; p.toon(q.op.indexOf(q.g), q.g);
+    const q = this.nu, p = q.poort; if (s < p.s) return; const i = d < -BAAN / 2 ? 0 : d > BAAN / 2 ? 2 : 1, w = this.woorden[this.i], juist = q.op[i] === q.g; this.nu = null; p.toon(q.op.indexOf(q.g));
     if (!juist) { this.fout++; this.wacht = 1; this.bij.woord(w, this.k, 'fout'); this.bij.fout(); return; }
     if (!this.fout) this.meteen++; this.fout = 0; this.k++; if (this.k < w.letters.length) { this.wacht = 0.15; this.bij.woord(w, this.k, 'juist'); this.bij.goed(); return; }
     this.bij.woord(w, this.k, 'af'); this.bij.ster(this.i + 1); this.bij.af(w); this.k = 0; this.i++; this.nieuw = true; this.wacht = 2;

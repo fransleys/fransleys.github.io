@@ -23,6 +23,12 @@ export function stem(soort, nr) {
   const b = buf[`stem/${soort}-0${nr}`]; if (!b) return; praat = ctx.currentTime + b.duration + 0.2; play(`stem/${soort}-0${nr}`, 1.25);
   if (music) { const g = music.g.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0.12, ctx.currentTime, 0.05); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, praat, 0.3); }
 }
+let stemNu = null; export const laadStem = url => ctx ? fetch(url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => ctx.decodeAudioData(a)) : Promise.reject(0);
+export function speelStem(b) { stilStem(); if (!ctx || !b) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 1.5; s.connect(g).connect(master); s.start(ctx.currentTime + 0.03); stemNu = s; s.onended = () => { if (stemNu === s) stemNu = null; }; zachter(b.duration + 0.15); }
+export function stilStem() { if (stemNu) { try { stemNu.stop(); } catch { /* al klaar */ } stemNu = null; } }
+const GENT = {}, gentBuf = {}; let gentVorig = '', gentTot = 0;
+export function gentKlaar() { for (const k in GENT) for (const n of GENT[k]) if (!gentBuf[n]) laadStem(`audio/gent/${n}.mp3`).then(b => { gentBuf[n] = b; }).catch(() => {}); }
+export function gent(moment, kans = 1) { if (!ctx || ctx.currentTime < gentTot || Math.random() > kans) return; const l = (GENT[moment] || []).filter(n => gentBuf[n]), m = l.length > 1 ? l.filter(n => n !== gentVorig) : l, n = m[Math.floor(Math.random() * m.length)]; if (!n) return; gentVorig = n; gentTot = ctx.currentTime + gentBuf[n].duration + 0.3; speelStem(gentBuf[n]); }
 export function zachter(sec) { if (!ctx || !music) return; const g = music.g.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.1, t, 0.06); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, t + sec, 0.3); }
 const PLEIN = ['plein-1', 'plein-2', 'plein-3'], bezig = {}, stuk = {}; let lijst = false, zang = '', rij = [], sinds = 0;
 function haal(n) { if (buf[n] || bezig[n] || stuk[n] || names.includes(n) || !ctx) return; bezig[n] = 1; fetch(`audio/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => ctx.decodeAudioData(a)).then(b => { bezig[n] = 0; buf[n] = b; if (want === n) begin(n); }).catch(() => { bezig[n] = 0; stuk[n] = 1; rij = rij.filter(k => k !== n); if (want === n) { if (lijst && PLEIN.includes(n)) volgende(); else { want = zang || PLEIN[0]; begin(want); } } }); }

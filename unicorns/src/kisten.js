@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { doek, letter, bij, STAL, TENT, VERF } from './pleinbouw.js';
 const rond = (hoek, r) => ({ x: Math.sin(hoek * Math.PI / 180) * r, z: -Math.cos(hoek * Math.PI / 180) * r });
-export const PLEKKEN = [rond(24, 30), rond(-24, 30), rond(43.5, 29.5), rond(-43.5, 29.5), rond(62.5, 30), rond(-62.5, 29.5), bij(STAL, -12.2, 2), bij(TENT, 10, 6.5), bij(VERF, 4.6, 1), bij(VERF, -4.8, 0), { x: 20.5, z: 24 }, { x: 9, z: 26 }, { x: -7.5, z: 29 }, { x: -18, z: 34 }, { x: 7.5, z: 37 }, { x: -29, z: 28 }, { x: 33, z: 24 }, { x: 24, z: 32 }, { x: -3.5, z: 42 }, { x: 6.2, z: -42 }, { x: -6.2, z: -50 }, { x: 6.2, z: -58 }, { x: -6.2, z: -66 }];
+export const PLEKKEN = [rond(24, 30), rond(-24, 30), rond(43.5, 29.5), rond(-43.5, 29.5), rond(62.5, 30), rond(-62.5, 29.5), rond(84.5, 32), rond(-84.5, 32), bij(STAL, 11.9, 1.5), bij(STAL, -12.2, 1), bij(TENT, 10, 3), bij(TENT, -10.5, 2), bij(VERF, 5, -0.5), bij(VERF, -5, -0.5), { x: 31.5, z: 9.8 }, { x: 37.5, z: 2 }, { x: 8, z: 30 }, { x: -8, z: 31 }, { x: 7, z: 36.5 }, { x: -6.5, z: 42 }, { x: 12, z: 19 }, { x: -12, z: 19 }, { x: 6.2, z: -42 }, { x: -6.2, z: -50 }, { x: 6.2, z: -58 }, { x: -6.2, z: -66 }];
 export const KASTEELPLEK = [{ x: 6.6, z: -87 }, { x: -6.6, z: -84 }, { x: -6.6, z: -99 }, { x: 6.8, z: -98 }, { x: -6.8, z: -107 }, { x: 2.5, z: -116 }, { x: -5.5, z: -117 }, { x: 0, z: -92 }, { x: 0, z: -110 }];
 export const VAST = [{ x: 8.2, z: -106.5, groot: 1 }, { x: 8.2, z: -81, groot: 1 }];
 const ALLES = [...PLEKKEN, ...KASTEELPLEK, ...VAST];
@@ -17,8 +17,8 @@ export class Kisten {
       if (p.y < k.h * 0.75 && d < m && d > 1e-4) { p.x = k.x + dx / d * m; p.z = k.z + dz / d * m; } }
   }
   openen(k, p) {
-    k.open = 1; k.plat = 1; p.vy = 8; p.y = k.h; this.G.kistOpen(k.i); this.roep.kist(k.punten, k); const n = k.punten ? `+${k.punten}` : 'Leeg!', s = new T.Sprite(new T.SpriteMaterial({ map: doek(256, 128, x => letter(x, n, 128, 70, k.punten ? 92 : 70, k.punten ? '#ffd84a' : '#e5dcff', 20)), transparent: true, depthTest: false, toneMapped: false })); s.scale.set(2.6, 1.3, 1); s.renderOrder = 9; s.t = 0; s.position.set(k.x, k.h + 0.6, k.z); this.groep.add(s); this.tekst.push(s);
-    for (let i = 0; i < (k.punten ? 34 : 14); i++) this.W.spark(new T.Vector3(k.x, 1, k.z), k.punten ? ['#ffd23c', '#fff3b0', '#ffab3e'][i % 3] : ['#d8c9a8', '#b9a98a'][i % 2], k.punten ? 5 : 2.4, 0.45, 0.9, k.punten ? 6 : 2);
+    k.open = 1; k.plat = 1; p.vy = 8; p.y = k.h; const w = this.G.kistOpen(k.i); this.roep.kist(k.punten, k, w); const n = w ? w.naam + '!' : k.punten ? `+${k.punten}` : 'Leeg!', s = new T.Sprite(new T.SpriteMaterial({ map: doek(w ? 512 : 256, 128, x => letter(x, n, w ? 256 : 128, 70, w ? 78 : k.punten ? 92 : 70, k.punten ? '#ffd84a' : '#e5dcff', 20)), transparent: true, depthTest: false, toneMapped: false })); s.scale.set(w ? 5.2 : 2.6, 1.3, 1); s.renderOrder = 9; s.t = 0; s.position.set(k.x, k.h + 0.6, k.z); this.groep.add(s); this.tekst.push(s);
+    for (let i = 0; i < (k.punten ? 34 : 14); i++) this.W.spark(new T.Vector3(k.x, 1, k.z), w ? ['#ff6b81', '#ffe45c', '#6fe08a', '#4fd6ee', '#c78bff'][i % 5] : k.punten ? ['#ffd23c', '#fff3b0', '#ffab3e'][i % 3] : ['#d8c9a8', '#b9a98a'][i % 2], k.punten ? 5 : 2.4, 0.45, 0.9, k.punten ? 6 : 2);
   }
   stap(dt, p, hint) {
     this.t += dt; let bij = null; for (const k of this.k) { k.op += (k.open - k.op) * Math.min(1, dt * 11); k.d.rotation.x = -1.9 * k.op; k.plat *= Math.exp(-dt * 7); const s = Math.sin(k.plat * 9) * k.plat * 0.28; k.g.scale.set(k.s * (1 + s * 0.5), k.s * (1 - s), k.s * (1 + s * 0.5)); const d = Math.hypot(p.x - k.x, p.z - k.z); if (!k.open) { if (d < 3.4) bij = k; if (d < 22 && Math.random() < dt * 1.1) this.W.spark(new T.Vector3(k.x + (Math.random() - 0.5) * 1.2, 1.1, k.z + (Math.random() - 0.5)), '#ffe45c', 0.5, 0.5, 0.9, 0.7); } }
