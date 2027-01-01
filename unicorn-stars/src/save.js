@@ -11,10 +11,10 @@ export const SKINS = [
 ];
 export const RUITERS = [{ id: 'ridder', naam: 'Ridder' }, { id: 'ninja', naam: 'Ninja' }, { id: 'astronaut', naam: 'Astronaut' }, { id: 'piraat', naam: 'Piraat' }];
 export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70, 214] }, { id: 'aarde', naam: 'Aarde', basis: [168, 88, 42] }, { id: 'licht', naam: 'Licht', basis: [250, 176, 88] }, { id: 'teleport', naam: 'Teleport', basis: [150, 60, 170] }, { id: 'ijs', naam: 'IJs', basis: [150, 214, 245] }, { id: 'vuur', naam: 'Vuur', basis: [70, 40, 36] }];
-// Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
-export const STARTERS = ['ridder', 'ninja', 'astronaut'];
+// Een nieuwe speler kiest één unicorn en één ruiter uit allemaal. De rest gaat op slot en komt uit de box.
+export const STARTERS = RUITERS.map(r => r.id);
 const KEY = OPSLAG;
-const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, uniBij: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, telt: {}, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, hulp: false, stuurUitleg: 0, voetdruk: -0.4, voetbal: 0, sluipdruk: -0.7, sluip: 0, kisten: null, kistUitleg: 0, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
+const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, uniBij: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, telt: {}, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, hulp: false, stuurUitleg: 0, voetdruk: -0.4, voetbal: 0, sluipdruk: -0.7, sluip: 0, kisten: null, kistUitleg: 0, talen: { ken: 0, leer: 1, lezen: true, kennis: {} }, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
 export const state = start();
 // Elke unicorn heeft zijn eigen level. state.level is altijd dat van de unicorn waar je nu mee speelt.
 export const levelVan = id => Math.max(1, Math.min(MAX_LEVEL, state.levels[id] || 1));
@@ -32,7 +32,7 @@ function bijwerken() {
   Object.assign(state, { v: 2, gekozen: false, unicorns: [], ruiters: [], skins: ['violet'], skin: 'violet', geopend: 0, droog: false });
   if (!STARTERS.includes(state.ruiter)) state.ruiter = '';
 }
-export const openUnicorn = id => state.gekozen ? state.unicorns.includes(id) : id === 'telekinese' || id === 'aarde';
+export const openUnicorn = id => state.gekozen ? state.unicorns.includes(id) : true;
 export const openRuiter = id => state.gekozen ? state.ruiters.includes(id) : STARTERS.includes(id);
 export function kiesStart() {
   if (state.gekozen) return;
@@ -91,10 +91,13 @@ export function voetbalKlaar(voor, tegen) {
   const p = spelKlaar((voor > tegen ? 26 : 14) + Math.min(5, voor) * 2, 'voetbal'); if (voor > tegen) state.zeges++;
   state.voetdruk = Math.max(-1, Math.min(1, state.voetdruk + (voor > tegen ? 0.1 + 0.03 * (voor - tegen) : -0.2 - 0.03 * (tegen - voor)))); save(); return p;
 }
-// Verstopte kisten: na elk spelletje zeven nieuwe, waarvan twee in het kasteel. Twee of drie zijn leeg, een is een mooie vondst.
-export function kisten(plein, kasteel) {
-  if (state.kisten?.nr === state.gespeeld) return state.kisten.l; const hus = n => Array.from({ length: n }, (_, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(a => a[1]), leeg = Math.random() < 0.5 ? 2 : 3, w = [...Array(leeg).fill(0), 8 + Math.floor(Math.random() * 3), ...Array.from({ length: 6 - leeg }, () => 2 + Math.floor(Math.random() * 3))], v = hus(7).map(i => w[i]);
-  const oud = new Set((state.kisten?.l || []).map(k => k[0])), p = [...hus(plein).sort((a, b) => oud.has(a) - oud.has(b)).slice(0, 5), ...hus(kasteel).map(i => plein + i).sort((a, b) => oud.has(a) - oud.has(b)).slice(0, 2)]; state.kisten = { nr: state.gespeeld, l: p.map((q, i) => [q, v[i], 0]) }; save(); return state.kisten.l;
+// Kisten: na elk spelletje staan er negen gevulde. Vijf op het plein en de laan, twee op wisselende plekken in het kasteel, en de twee grote van het kasteel zelf.
+// Drie zijn leeg, maar nooit allebei de grote. Een is een mooie vondst.
+const KISTVERSIE = 2;
+export function kisten(plein, kasteel, vast) {
+  if (state.kisten?.nr === state.gespeeld && state.kisten.v === KISTVERSIE) return state.kisten.l; const hus = n => Array.from({ length: n }, (_, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(a => a[1]), klein = () => 2 + Math.floor(Math.random() * 2), n = 7 + vast, w = [0, 0, 0, 8 + Math.floor(Math.random() * 3), ...Array.from({ length: n - 4 }, klein)], h = hus(n), v = h.map(i => w[i]);
+  if (!v[n - 1] && !v[n - 2]) { const r = v.findIndex((x, i) => x && i < 7); [v[r], v[n - 1]] = [v[n - 1], v[r]]; }
+  const oud = new Set(state.kisten?.v === KISTVERSIE ? state.kisten.l.map(k => k[0]) : []), vers = l => l.sort((a, b) => oud.has(a) - oud.has(b)), p = [...vers(hus(plein)).slice(0, 5), ...vers(hus(kasteel).map(i => plein + i)).slice(0, 2), ...Array.from({ length: vast }, (_, i) => plein + kasteel + i)]; state.kisten = { v: KISTVERSIE, nr: state.gespeeld, l: p.map((q, i) => [q, v[i], 0]) }; save(); return state.kisten.l;
 }
 export function kistOpen(i) { const k = state.kisten.l[i]; if (!k || k[2]) return; k[2] = 1; state.punten += k[1]; save(); }
 // Ontsnappen: 16 punten, 4 per babyunicorn die meekomt, 4 als je nooit gepakt bent en 2 als je op tijd door de poort bent. De wachters passen zich aan.

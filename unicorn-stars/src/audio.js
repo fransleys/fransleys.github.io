@@ -24,6 +24,8 @@ export function stem(soort, nr) {
   const b = buf[`papa/${soort}-0${nr}`]; if (!b) return; praat = ctx.currentTime + b.duration + 0.2; play(`papa/${soort}-0${nr}`, 1.25);
   if (music) { const g = music.g.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0.12, ctx.currentTime, 0.05); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, praat, 0.3); }
 }
+// de muziek even stiller, zodat je een stem goed hoort
+export function zachter(sec) { if (!ctx || !music) return; const g = music.g.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.1, t, 0.06); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, t + sec, 0.3); }
 // ---------- muziek ----------
 // Op het plein: eerst één keer het lied met de namen, daarna de nummers zonder tekst door elkaar. Pas na zes nummers komt het lied nog eens terug.
 const PLEIN = ['plein-1', 'plein-2', 'plein-3'], bezig = {}, stuk = {}; let lijst = false, zang = '', rij = [], sinds = 0;

@@ -16,6 +16,18 @@ export function kiesSommen(kies, kennis) {
 }
 export const voortgang = (t, kennis) => { let s = 0; for (let n = 1; n <= 10; n++) s += Math.min(2, kennis[`${n}x${t}`] || 0); return s / 20; };
 
+// Een poort met een plaatje (één of twee emoji's, of een cijfer) of met een woord of zin, zo groot als past.
+const tekens = t => typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter().segment(t)].map(q => q.segment) : Array.from(t.replace(/\ufe0f/g, ''));
+function paneel(x, { beeld, tekst }, kleur) {
+  const schrijf = (t, y, m, k) => { x.font = `800 ${m}px "Baloo 2", system-ui, sans-serif`; x.lineJoin = 'round'; if (k) { x.lineWidth = m * 0.2; x.strokeStyle = k; x.strokeText(t, 161, y); } x.fillStyle = '#fff'; x.fillText(t, 161, y); }; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (beeld) {
+    const v = x.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, '#fffdf5'); v.addColorStop(0.8, '#fff3d9'); v.addColorStop(1, kleur); x.fillStyle = v; x.fillRect(0, 0, 322, 512);
+    if (/^\d+$/.test(beeld)) { schrijf(beeld, 262, beeld.length > 1 ? 230 : 290, kleur); return; } x.fillStyle = '#26105a'; const l = tekens(beeld); l.forEach((e, i) => { const m = l.length > 1 ? 168 : 236; x.font = `${m}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; x.fillText(e, 161, l.length > 1 ? 168 + i * 188 : 268); }); return;
+  }
+  const v = x.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, kleur + 'e0'); v.addColorStop(0.75, kleur + 'f2'); v.addColorStop(1, kleur + '66'); x.fillStyle = v; x.fillRect(0, 0, 322, 512);
+  const w = tekst.split(' '); let beste = { m: 0 }; for (let n = 1; n <= Math.min(5, w.length); n++) { const r = [], doel = tekst.length / n; let k = ''; for (const q of w) { if (k && (k + ' ' + q).length > doel + 2 && r.length < n - 1) { r.push(k); k = q; } else k = k ? k + ' ' + q : q; } r.push(k); x.font = '800 100px "Baloo 2", system-ui, sans-serif'; const m = Math.min(150, 29000 / Math.max(...r.map(q => x.measureText(q).width)), 370 / (r.length * 0.98)); if (m > beste.m) beste = { m, r }; }
+  beste.r.forEach((q, i) => schrijf(q, 276 + (i - (beste.r.length - 1) / 2) * beste.m * 0.98, beste.m, '#26105a'));
+}
 export function poorten(scene) {
   const g = new T.Group(), paal = new T.CylinderGeometry(0.17, 0.24, 3.1, 14).translate(0, 1.55, 0), bol = new T.SphereGeometry(0.34, 18, 12).translate(0, 3.2, 0), boog = new T.TorusGeometry(1.52, 0.17, 12, 28, Math.PI).rotateY(-Math.PI / 2).translate(0, 3.1, 0);
   const goud = new T.MeshStandardMaterial({ color: '#ffc93c', roughness: 0.3, metalness: 0.25, emissive: '#a86400', emissiveIntensity: 0.35 }), wit = new T.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.45 });
@@ -27,7 +39,7 @@ export function poorten(scene) {
     const d = new T.Mesh(vlak, new T.MeshBasicMaterial({ map: tex, transparent: true, side: T.DoubleSide, toneMapped: false, fog: false, depthWrite: false })); d.position.z = z * BAAN; d.renderOrder = 2; g.add(b, d); return { b, d, c, tex };
   });
   g.visible = false; scene.add(g);
-  const verf = (i, getal, kleur) => { const { c, tex, b } = deuren[i], x = c.getContext('2d'); x.clearRect(0, 0, 322, 512); const v = x.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, kleur + 'e0'); v.addColorStop(0.75, kleur + 'f2'); v.addColorStop(1, kleur + '66'); x.fillStyle = v; x.fillRect(0, 0, 322, 512); x.font = `800 ${isNaN(getal) ? 330 : getal > 99 ? 178 : 240}px "Baloo 2", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = '#26105a'; x.strokeText(getal, 161, 262); x.fillStyle = '#fff'; x.fillText(getal, 161, 262); tex.needsUpdate = true; b.material.color.set(kleur); b.material.emissive.set(kleur); };
+  const verf = (i, getal, kleur) => { const { c, tex, b } = deuren[i], x = c.getContext('2d'); x.clearRect(0, 0, 322, 512); if (typeof getal === 'object') { paneel(x, getal, kleur); tex.needsUpdate = true; b.material.color.set(kleur); b.material.emissive.set(kleur); return; } const v = x.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, kleur + 'e0'); v.addColorStop(0.75, kleur + 'f2'); v.addColorStop(1, kleur + '66'); x.fillStyle = v; x.fillRect(0, 0, 322, 512); x.font = `800 ${isNaN(getal) ? 330 : getal > 99 ? 178 : 240}px "Baloo 2", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = '#26105a'; x.strokeText(getal, 161, 262); x.fillStyle = '#fff'; x.fillText(getal, 161, 262); tex.needsUpdate = true; b.material.color.set(kleur); b.material.emissive.set(kleur); };
   return { g, s: 0, t: 0, weg: 0, zet(s, lijst, kl = KLEUR) { this.s = s; this.t = 0; this.weg = 0; lijst.forEach((v, i) => { verf(i, v, kl[i]); deuren[i].d.material.opacity = 1; }); place(g, s, 0, 0); g.visible = true; }, toon(i, v) { verf(i, v, GOED); this.weg = 0.001; this.goed = i; },
     tik(dt) { if (!g.visible) return; this.t += dt; const k = Math.min(1, this.t * 2.6), q = 1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2; g.scale.set(1, Math.max(0.01, q), 1); if (this.weg) { this.weg += dt; deuren.forEach(({ d }) => { d.material.opacity = Math.max(0, 1 - this.weg * 3); }); if (this.weg > 1.6) g.visible = false; } } };
 }

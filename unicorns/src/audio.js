@@ -23,6 +23,7 @@ export function stem(soort, nr) {
   const b = buf[`stem/${soort}-0${nr}`]; if (!b) return; praat = ctx.currentTime + b.duration + 0.2; play(`stem/${soort}-0${nr}`, 1.25);
   if (music) { const g = music.g.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0.12, ctx.currentTime, 0.05); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, praat, 0.3); }
 }
+export function zachter(sec) { if (!ctx || !music) return; const g = music.g.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.1, t, 0.06); g.setTargetAtTime(track === 'race' ? 0.42 : 0.35, t + sec, 0.3); }
 const PLEIN = ['plein-1', 'plein-2', 'plein-3'], bezig = {}, stuk = {}; let lijst = false, zang = '', rij = [], sinds = 0;
 function haal(n) { if (buf[n] || bezig[n] || stuk[n] || names.includes(n) || !ctx) return; bezig[n] = 1; fetch(`audio/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => ctx.decodeAudioData(a)).then(b => { bezig[n] = 0; buf[n] = b; if (want === n) begin(n); }).catch(() => { bezig[n] = 0; stuk[n] = 1; rij = rij.filter(k => k !== n); if (want === n) { if (lijst && PLEIN.includes(n)) volgende(); else { want = zang || PLEIN[0]; begin(want); } } }); }
 function begin(n, opnieuw) {

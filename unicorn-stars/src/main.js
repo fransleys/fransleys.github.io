@@ -5,6 +5,8 @@ import { buildWorld, START } from './world.js';
 import { maakRenderer, opVoortgang } from './laden.js';
 import { Rekenspel, TAFELS, voortgang } from './tafels.js';
 import { Letterspel, SPELERS } from './letters.js';
+import { Taalspel, THEMAS, TALEN, KORT, KLEUR as DEUR, items, voortgang as taalstand } from './taal.js';
+import * as spraak from './spraak.js';
 import { Plein } from './plein.js';
 import { Voetbal } from './voetbal.js';
 import { Ontsnap } from './sluip.js';
@@ -74,7 +76,7 @@ const flits = fn => { mode = 'wacht'; $('flits').classList.add('aan'); setTimeou
 let hintT = 0; function hint(t, sec = 5) { $('raad').textContent = t; if (!FAMILIE) $('gids').querySelector('img').src = GEZICHT('idle', S.unicorn); $('gids').classList.toggle('aan', !!t); clearTimeout(hintT); if (sec) hintT = setTimeout(() => $('gids').classList.remove('aan'), sec * 1000); }
 const roep = {
   poort(id) {
-    if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; spelers(); } else if (id === 'voetbal') { laatste = id; flits(startVoetbal); } else if (id === 'ontsnappen') { laatste = id; flits(startSluip); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'parcours') { laatste = id; banen(); }
+    if (id === 'regenboog' || id === 'wei') { laatste = id; flits(() => { S.wereld = id; S.baan = -1; G.save(); startRace(); }); } else if (id === 'letters') { laatste = id; spelers(); } else if (id === 'voetbal') { laatste = id; flits(startVoetbal); } else if (id === 'ontsnappen') { laatste = id; flits(startSluip); } else if (id === 'tafels') { laatste = id; tafels(); } else if (id === 'talen') { laatste = id; talen(); } else if (id === 'parcours') { laatste = id; banen(); }
     else if (id === 'kist') openKist(); else if (id === 'verf') { drawSkins($('skins')); mode = 'menu'; camP.set(0, 0, 0); me.u.setRider(S.ruiter); show('verf'); }
     else if (id === 'bron' && G.upgrade()) { A.play('level', 0.8); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.5; v3.set(plein.p.x, 1, plein.p.z); burst(v3, 60); hint(`Je unicorn is nu level ${S.level}! Sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller.`); drawMenu(); }
   },
@@ -99,7 +101,7 @@ function sluitAtelier(bewaren) {
   mode = 'menu'; menu('zelfde'); teken(); if (bewaren && plein.op) me.u.cheer = 1;
 }
 // ---------- rekentafels ----------
-function zetTafel(aan) { tafel = aan; document.body.classList.toggle('tafel', !!aan); document.body.classList.toggle('letters', aan === 'letters'); for (const k in spellen) spellen[k].stop(); reken = aan ? spellen[aan] : null; }
+function zetTafel(aan) { tafel = aan; document.body.classList.toggle('tafel', !!aan); document.body.classList.toggle('letters', aan === 'letters'); document.body.classList.toggle('talen', aan === 'talen'); spraak.stil(); for (const k in spellen) spellen[k].stop(); reken = aan ? spellen[aan] : null; }
 function tafels() {
   const l = $('tafellijst'); l.textContent = '';
   for (const t of TAFELS) { const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('i'), nu = S.tafels.kies.includes(t), v = voortgang(t, S.tafels.kennis); b.type = 'button'; b.className = nu ? 'nu' : ''; b.setAttribute('aria-pressed', nu); b.setAttribute('aria-label', `Tafel van ${t}, ${Math.round(v * 100)} procent gekend`); n.textContent = t; p.style.setProperty('--p', v); b.append(n, p); if (v === 1) b.classList.add('vol'); b.onclick = () => { S.tafels.kies = nu ? S.tafels.kies.filter(k => k !== t) : [...S.tafels.kies, t].sort((a, c) => a - c); G.save(); A.play('crystal', 0.4, nu ? 0.8 : 1.2); tafels(); }; l.append(b); }
@@ -138,6 +140,31 @@ function startLetters() {
     klaar: (meteen, woorden) => finish({ meteen, woorden, lastig: [] }),
   });
   $('gezicht').src = GEZICHT('idle', S.unicorn); woordNu = null; startRace('letters'); reken.begin({ ...speler(), taal: taalVan(speler()) });
+}
+// ---------- talen ----------
+const spreek = t => { if (spraak.zeg(t, S.talen.leer, () => { if (ontgrendeld()) A.unlock(); })) A.zachter(0.9 + t.length * 0.075); }, ontgrendeld = () => !paused && !document.hidden;
+function talen() {
+  const o = S.talen, knop = (l, t, nu, doe, dicht) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = nu ? 'nu' : ''; b.setAttribute('aria-pressed', nu); b.disabled = !!dicht; b.onclick = () => { doe(); G.save(); A.play('crystal', 0.4, 1.2); talen(); }; l.append(b); };
+  const ik = $('taalken'), leer = $('taalleer'), hoe = $('taalhoe'); ik.textContent = leer.textContent = hoe.textContent = '';
+  TALEN.forEach((t, i) => { knop(ik, t, o.ken === i, () => { if (o.leer === i) o.leer = o.ken; o.ken = i; }); knop(leer, t, o.leer === i, () => { o.leer = i; }, o.ken === i); });
+  knop(hoe, 'Luisteren en lezen', o.lezen, () => { o.lezen = true; }); knop(hoe, 'Alleen luisteren', !o.lezen, () => { o.lezen = false; });
+  const l = $('themalijst'); l.textContent = ''; for (const t of THEMAS) { const b = document.createElement('button'), e = document.createElement('span'), n = document.createElement('b'), p = document.createElement('i'), v = taalstand(t, o.ken, o.leer, o.kennis); b.type = 'button'; b.dataset.thema = t.id; b.className = v >= 1 ? 'vol' : ''; b.setAttribute('aria-label', `${t.naam}, ${Math.round(v * 100)} procent gekend`); e.textContent = t.beeld; n.textContent = t.naam; p.style.setProperty('--p', v); b.append(e, n, p); b.onclick = () => { A.unlock(); o.thema = t.id; G.save(); A.play('crystal', 0.5, 1.2); spraak.zeg(TALEN[o.leer], o.leer); flits(startTalen); }; l.append(b); }   // de iPad spreekt pas na een tik: daarom hier al een woord
+  $('taalstil').textContent = !S.geluid ? 'Zet het geluid aan op het plein, dan hoor je de woorden.' : spraak.kan(o.leer) ? '' : 'Dit toestel heeft geen stem voor deze taal. Je kan wel lezen.'; mode = 'paneel'; show('talen');
+}
+function taalkaart(k) {
+  const e = $('taalkaart'); e.classList.toggle('aan', !!k); if (!k) return; e.dataset.soort = k.soort; $('tkbeeld').textContent = k.beeld || (k.stil ? '👂' : '❓'); $('tkbeeld').classList.toggle('twee', !!k.beeld && /\p{Extended_Pictographic}.*\p{Extended_Pictographic}/u.test(k.beeld));
+  $('tkgroot').textContent = k.soort === 'zeg' ? k.ken : k.stil ? 'Luister goed!' : k.leer; $('tkklein').textContent = k.soort === 'zeg' ? k.hulp || `Hoe zeg je dat in het ${['Nederlands', 'Engels', 'Spaans'][S.talen.leer]}?` : k.soort === 'hoor' ? 'Kies het juiste plaatje' : `${k.soort === 'nieuw' ? 'Nieuw: ' : ''}${k.ken}`; $('tkgroot').classList.toggle('lang', $('tkgroot').textContent.length > 15);
+  if (k.soort === 'fout' || k.soort === 'juist') { e.classList.remove('hup'); void e.offsetWidth; e.classList.add('hup'); } $('tkluid').style.display = k.soort === 'zeg' || !spraak.kan(S.talen.leer) ? 'none' : '';
+}
+function taalkeuze(op, goed) { const l = $('taalkeuze'); l.classList.toggle('aan', !!op); if (!op) return; [...l.children].forEach((b, i) => { b.textContent = op[i]; b.style.setProperty('--k', DEUR[i]); b.className = goed === undefined ? '' : i === goed ? 'goed' : 'weg'; b.onclick = () => spreek(op[i]); }); const n = Math.max(...op.map(t => t.length)); l.classList.toggle('zin', n > 15); l.style.setProperty('--n', n); }
+function startTalen() {
+  spellen.talen ||= new Taalspel(scene, {
+    kaart: taalkaart, keuze: taalkeuze, zeg: spreek, hoorbaar: () => spraak.kan(S.talen.leer), ster: n => [...$('tsterren').children].forEach((e, i) => { e.classList.toggle('vol', i < n); }),
+    goed: () => { me.boost = Math.max(me.boost, 5); A.play('crystal', 0.5, 1 + reken.sterren * 0.05); burst(me.u.root.position, 34); gezicht('correct'); },
+    fout: () => { me.v *= 0.45; me.vaart = 0; me.wob = 0.6; A.play('bump', 0.3, 1.5); gezicht('retry'); },
+    klaar: (meteen, lastig) => { G.save(); finish({ meteen, lastig }); },
+  });
+  $('gezicht').src = GEZICHT('idle', S.unicorn); startRace('talen'); reken.begin(S.talen);
 }
 // Wat levert dit spel op voor de box? Hetzelfde spel telt maar twee keer per box.
 const boxTekst = (p, soort) => { const n = 5 - S.inBox; return !p ? 'Dit spel telde al 2 keer voor deze box. Speel iets anders voor punten!' : S.boxen ? 'Er staat een box klaar op het plein!' : `Nog ${n} ${n === 1 ? 'spelletje' : 'spelletjes'} tot je box${G.teltNog(soort) ? '' : '. Speel nu iets anders!'}`; };
@@ -237,15 +264,15 @@ function ui() {
   tap('hernoem', kies); tap('verfklaar', () => menu('zelfde')); tap('doe', () => { if (mode === 'plein' && plein.doe() === 'nee') { $('doe').classList.remove('nee'); void $('doe').offsetWidth; $('doe').classList.add('nee'); } }); tap('fluit', () => mode === 'plein' && plein.roepen()); tap('banenterug', () => menu()); for (const w of ['regenboog', 'wei']) tap('w' + w, () => { if (S.wereld === w) return; S.wereld = w; G.save(); A.play('crystal', 0.5, w === 'wei' ? 0.9 : 1.2); banen(); }); tap('baanweg', () => sluitBaan(false)); tap('baanopnieuw', () => bt.opnieuw()); tap('baanbewaar', () => sluitBaan(true)); tap('baanracen', () => sluitBaan(true, true)); tap('atelier', openAtelier); tap('tekenklaar', () => sluitAtelier(true)); tap('tekenweg', () => sluitAtelier(false));
   tap('gloei', () => { gloeit = !gloeit; me.u.u.gloei.value = gloeit ? 1 : 0; atelier.gewijzigd = true; $('gloei').setAttribute('aria-pressed', gloeit); });
   tap('origineel', () => { atelier.zet(standaard(S.unicorn)); me.u.setTeken(atelier.doeken, gloeit); });
-  tap('nogeens', () => tafel === 'tafels' ? startTafels() : tafel === 'letters' ? startLetters() : inKerker() ? flits(() => { stopVoetbal(); startSluip(); }) : opVeld() ? flits(startVoetbal) : startRace()); tap('tafelterug', () => menu()); tap('spelerterug', () => menu()); tap('tafelstart', () => flits(startTafels)); tap('naarmenu', () => flits(menu)); tap('stop', () => flits(menu));
+  tap('nogeens', () => tafel === 'tafels' ? startTafels() : tafel === 'letters' ? startLetters() : tafel === 'talen' ? startTalen() : inKerker() ? flits(() => { stopVoetbal(); startSluip(); }) : opVeld() ? flits(startVoetbal) : startRace()); tap('tafelterug', () => menu()); tap('spelerterug', () => menu()); tap('talenterug', () => menu()); tap('taalkaart', () => reken?.spreek?.()); tap('tafelstart', () => flits(startTafels)); tap('naarmenu', () => flits(menu)); tap('stop', () => flits(menu));
   tap('boxneem', () => { mode = 'plein'; if (buit) { neem(buit.soort, buit.id); if (buit.soort === 'unicorn' && !plein.op) plein.naarStal(); } me.u.setRider(plein.op ? S.ruiter : null); plein.loper.zet(S.ruiter); plein.stap(plein.op, true); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.4; drawMenu(); show('hud'); });
   tap('boxok', () => { mode = 'plein'; drawMenu(); show('hud'); });
-  tap('geluid', () => { S.geluid = !S.geluid; G.save(); A.setOn(S.geluid); drawMenu(); }); A.setOn(S.geluid);
+  tap('geluid', () => { S.geluid = !S.geluid; G.save(); A.setOn(S.geluid); spraak.zetAan(S.geluid); drawMenu(); }); A.setOn(S.geluid); spraak.zetAan(S.geluid);
   tap('pauze', () => { toonHulp(); pause(true); }); tap('verder', () => pause(false)); tap('hulp', wisselHulp); tap('hulp2', () => { wisselHulp(); $('hulp').classList.add('weg'); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'race' || mode === 'voetbal' || mode === 'sluip')) pause(true); A.pause(document.hidden || paused); });
   addEventListener('pointerdown', () => { A.unlock(); }, { passive: true });
 }
-function pause(v) { if (mode !== 'race' && mode !== 'count' && mode !== 'voetbal' && mode !== 'sluip') return; paused = v; $('pauzescherm').classList.toggle('aan', v); A.pause(v); }
+function pause(v) { if (mode !== 'race' && mode !== 'count' && mode !== 'voetbal' && mode !== 'sluip') return; paused = v; if (v) spraak.stil(); $('pauzescherm').classList.toggle('aan', v); A.pause(v); }
 
 // ---------- besturing ----------
 let losStuur = () => {};
@@ -528,5 +555,5 @@ function step(dt) {
   me.u.u.kracht.value += ((me.power > 0 ? 1 : 0) - me.u.u.kracht.value) * Math.min(1, dt * 9); me.aura.visible = me.power > 0 && me.u.kind === 'telekinese'; if (me.aura.visible) { me.aura.position.copy(me.u.root.position); at(me.s, f1); me.aura.position.addScaledVector(f1.u, 1.1); me.aura.scale.setScalar(2.1 + Math.sin(time * 8) * 0.08); me.aura.material.uniforms.a.value = Math.min(1, me.power * 2) * 0.9; }
   W.particles(dt); camera(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(me.u.root.position); W.sun.position.copy(me.u.root.position).add(ZONRICHTING); if (mode === 'race') hud();
 }
-window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, startTafels, startLetters, get plein() { return plein; }, get thuis() { return thuis; }, muziek: A.muziek, ontgrendel: A.unlock, get voet() { return voet; }, startVoetbal, startSluip, lichtInfo, sfeerLicht, get sluip() { return sluip; }, eindeVoetbal, kijk, get reken() { return reken; }, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
+window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, startTafels, startLetters, startTalen, spraak, get plein() { return plein; }, get thuis() { return thuis; }, muziek: A.muziek, ontgrendel: A.unlock, get voet() { return voet; }, startVoetbal, startSluip, lichtInfo, sfeerLicht, get sluip() { return sluip; }, eindeVoetbal, kijk, get reken() { return reken; }, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
 init().catch(e => { console.error(e); window.laadFout('Het laden is mislukt.', e?.message || String(e)); });
