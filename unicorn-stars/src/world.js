@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { LEN, HALF, at, frame, place, buildTrack, zones, gaten, torens, kasteel, TR, TH, inZone, plekOpBaan } from './track.js';
+import { LEN, HALF, at, frame, place, buildTrack, zones, gaten, torens, kasteel, TR, TH, inZone, plekOpBaan, openBoord } from './track.js';
 import { glb, tex } from './unicorn.js';
 import { maakWei } from './wei.js';
 import { maakKasteel } from './kasteel.js';
@@ -71,6 +71,9 @@ export async function buildWorld(scene, renderer) {
   burcht.add(decor.bouw([['tafel', -8.5, -0.9, -8.9, Math.PI / 2, 1.5], ['tafel', 17, -0.9, 8.9, Math.PI / 2, 1.5], ['schat', 8.5, -0.9, 9, Math.PI, 1.9], ['munten', 5.6, -0.9, 9.2, 1, 1.25], ['munten', 11.2, -0.9, 9.3, 2.4, 1], ['koffer', -17, -0.9, 9.2, Math.PI + 0.2, 1.6], ['kisten', -14.4, -0.9, 9.3, 0.5, 1.1], ['vat', 17.5, -0.9, -9, 0, 1.15], ['tonnen', 8.5, -0.9, -9.3, 0, 1.3], ...[-12.75, -4.25, 4.25, 12.75].flatMap(x => [-1, 1].map(k => ['fakkel', x, 3.4, k * 10.5, 0, 1.8])), ...[-1, 1].flatMap(k => [-10.9, 10.9].map(z => [z < 0 ? 'vaanB' : 'vaanR', k * 24.9, 7.6, z, k * Math.PI / 2, 1.5]))], false));
   W.props = { decor, boom, huis, rots: rotsL, burcht, wei, bal }; W.rnd = rnd;
   W.sfeer = groen => { sky.material.uniforms.w.value = groen ? 1 : 0; scene.environment = lucht[groen ? 1 : 0]; scene.fog.color.set(groen ? '#c4e2f7' : '#bfe0ff'); scene.fog.near = groen ? 130 : 110; scene.fog.far = groen ? 520 : 380; hemel.groundColor.set(groen ? '#9fc46a' : '#d9b8ff'); };
+  // Kan je hier naast de baan lopen? In de wolken altijd (dan val je), in de wei alleen waar het gras ongeveer even hoog ligt.
+  const O = frame(), DICHT = { kasteel: 1, sprong: 1, looping: 1, schroef: 1 };
+  W.open = (s, k) => { const z = inZone(s, 10, 5); if (z && DICHT[z.k]) return false; if (!W.wei) return true; at(s, O); const a = Math.hypot(O.r.x, O.r.z) || 1, h = O.p.y + O.r.y * k * HALF - W.grond.land(O.p.x + O.r.x / a * k * (HALF + 2), O.p.z + O.r.z / a * k * (HALF + 2)); return h > -1.3 && h < 1.9; };
   W.toon = v => { if (B) B.visible = v; };
   W.bouw = (items, groen) => {
     W.wei = !!groen; W.sfeer(groen);
@@ -100,7 +103,7 @@ export async function buildWorld(scene, renderer) {
       for (let k = 0; k < 5 && wn < 330; k++) { const r = big * (0.5 + rnd() * 0.5) * (1 - Math.abs(k - 2) * 0.17); m4.makeScale(r * 1.4, r * 0.72, r).setPosition(cx + (k - 2) * big * 0.85, cy + rnd(), cz + (rnd() - 0.5) * big * 0.7); cl.setMatrixAt(wn++, m4); } }
     cl.count = wn; cl.computeBoundingSphere(); B.add(cl);
     // spiraaltoren: kristallen spits op een eiland
-    if (groen) W.grond = wei(B); else for (const p of torens) { const y0 = p.y - TH / 2 - 3, e = new T.Mesh(isl.geo, isl.mat), sc = TR * 1.25; e.scale.setScalar(sc); e.position.set(p.x, y0 + (0.22 - isl.geo.boundingBox.max.y) * sc, p.z); B.add(e); for (const [dx, dz, r, h] of [[0, 0, 3.7, TH + 17], [2.9, 1.4, 2.2, TH * 0.62], [-2.6, 1.9, 2, TH * 0.45], [-0.6, -3.1, 2.3, TH * 0.8]]) { const m = new T.Mesh(spitsG, spitsM); m.scale.set(r, h, r); m.position.set(p.x + dx, y0 - 1, p.z + dz); m.rotation.set(dz * 0.022, dx, -dx * 0.022); B.add(m); } }
+    if (groen) { W.grond = wei(B); openBoord(baan, W.open); } else for (const p of torens) { const y0 = p.y - TH / 2 - 3, e = new T.Mesh(isl.geo, isl.mat), sc = TR * 1.25; e.scale.setScalar(sc); e.position.set(p.x, y0 + (0.22 - isl.geo.boundingBox.max.y) * sc, p.z); B.add(e); for (const [dx, dz, r, h] of [[0, 0, 3.7, TH + 17], [2.9, 1.4, 2.2, TH * 0.62], [-2.6, 1.9, 2, TH * 0.45], [-0.6, -3.1, 2.3, TH * 0.8]]) { const m = new T.Mesh(spitsG, spitsM); m.scale.set(r, h, r); m.position.set(p.x + dx, y0 - 1, p.z + dz); m.rotation.set(dz * 0.022, dx, -dx * 0.022); B.add(m); } }
     // sterrenringen boven het gat
     for (const [a, b] of gaten) [0.2, 0.5, 0.8].forEach((q, i) => { const m = new T.Mesh(sterG, ringM[i]); place(m, a + (b - a) * q, 0, 1.6); B.add(m); });
     // stunts: een brede boost aan de ingang en kristallen in het midden

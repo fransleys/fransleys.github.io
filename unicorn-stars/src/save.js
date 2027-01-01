@@ -13,7 +13,7 @@ export const UNICORNS = [{ id: 'telekinese', naam: 'Telekinese', basis: [116, 70
 // Hieruit kiest een nieuwe speler er één. De rest komt uit de box.
 export const STARTERS = ['ridder', 'ninja', 'astronaut'];
 const KEY = 'unicorn-stars-v1';
-const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, uniBij: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, telt: {}, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, voetdruk: -0.4, voetbal: 0, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
+const start = () => ({ v: 2, rev: 0, gekozen: false, unicorns: [], geopend: 0, uniBij: 0, droog: false, naam: '', ruiterNaam: '', teken: {}, unicorn: 'telekinese', ruiter: '', ruiters: [], skin: 'violet', skins: ['violet'], punten: 0, levels: {}, gespeeld: 0, telt: {}, inBox: 0, boxen: 0, zeges: 0, druk: -0.02, geluid: true, banen: [], baan: -1, wereld: 'regenboog', speler: '', taal: '', gekeken: false, hulp: false, stuurUitleg: 0, voetdruk: -0.4, voetbal: 0, tafels: { kies: [2, 5, 10], kennis: {}, tijd: 6.5 } });
 export const state = start();
 // Elke unicorn heeft zijn eigen level. state.level is altijd dat van de unicorn waar je nu mee speelt.
 export const levelVan = id => Math.max(1, Math.min(MAX_LEVEL, state.levels[id] || 1));
@@ -91,8 +91,8 @@ export function voetbalKlaar(voor, tegen) {
   state.voetdruk = Math.max(-1, Math.min(1, state.voetdruk + (voor > tegen ? 0.1 + 0.03 * (voor - tegen) : -0.2 - 0.03 * (tegen - voor)))); save(); return p;
 }
 // Na elke race: punten erbij. Na 5 spelletjes ligt er een box klaar.
-export function raceKlaar(plaats, kristallen) {
-  const p = spelKlaar([30, 22, 16, 12][plaats - 1] + Math.floor(kristallen / 12), 'race');
+export function raceKlaar(plaats, kristallen, hulp = false) {
+  const vol = [30, 22, 16, 12][plaats - 1] + Math.floor(kristallen / 12), p = spelKlaar(hulp ? Math.ceil(vol / 2) : vol, 'race');   // met stuurhulp: halve punten
   if (plaats === 1) state.zeges++;
   // De tegenstanders passen zich aan: iets sneller na winst, iets trager na een 3e of 4e plaats.
   state.druk = Math.max(-0.1, Math.min(0.06, state.druk + [0.01, 0, -0.015, -0.025][plaats - 1]));

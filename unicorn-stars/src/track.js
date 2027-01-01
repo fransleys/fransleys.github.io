@@ -143,10 +143,17 @@ export function buildTrack(wei) {
   // randen en onderkant
   const edge = wei ? geefRelief(new T.MeshStandardMaterial({ color: '#b98350', roughness: 0.9, envMapIntensity: 0.6 }), 'rots') : new T.MeshStandardMaterial({ color: '#fff6ff', roughness: 0.25, emissive: '#c9a6ff', emissiveIntensity: 0.18 });
   const prof = side => {
-    const pts = [[HALF - 0.05, 0], [HALF + 0.05, 0.42], [HALF + 0.55, 0.42], [HALF + 0.65, -0.55], [0, -1.15]], vv = [], ii = [], m = pts.length;
-    for (let i = 0; i <= N; i++) for (const [x, y] of pts) { const k = i % N; q.copy(pos[k]).addScaledVector(right[k], side * x).addScaledVector(up[k], y); vv.push(q.x, q.y, q.z); }
+    const pts = [[HALF - 0.05, 0], [HALF + 0.05, 0.42], [HALF + 0.55, 0.42], [HALF + 0.65, -0.55], [0, -1.15]], vv = [], ii = [], m = pts.length, zk = [];
+    for (let i = 0; i <= N; i++) for (const [x, y] of pts) { const k = i % N; q.copy(pos[k]).addScaledVector(right[k], side * x).addScaledVector(up[k], y); vv.push(q.x, q.y, q.z); if (wei) zk.push(i / N * LEN, y > 0.1 ? 1 : 0, 0); }
     for (let i = 0; i < N; i++) if (!gat[i]) for (let a = 0; a < m - 1; a++) { const o = i * m + a; side > 0 ? ii.push(o, o + 1, o + m, o + 1, o + m + 1, o + m) : ii.push(o, o + m, o + 1, o + 1, o + m, o + m + 1); }
-    let e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(vv, 3)); e.setIndex(ii); e = e.toNonIndexed(); e.computeVertexNormals(); return new T.Mesh(e, edge);
+    let e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(vv, 3)); if (wei) e.setAttribute('zk', new T.Float32BufferAttribute(zk, 3)); e.setIndex(ii); e = e.toNonIndexed(); e.computeVertexNormals(); const o = new T.Mesh(e, edge); o.userData.kant = side; return o;
   };
   g.add(prof(1), prof(-1)); return g;
+}
+
+// In de wei ligt de houten boord plat waar je het gras in kan. 'is(s, kant)' zegt of het daar open is.
+export function openBoord(groep, is) {
+  for (const o of groep.children) { const z = o.geometry.attributes.zk, k = o.userData.kant; if (!z) continue; const p = o.geometry.attributes.position, M2 = 210, t = Array.from({ length: M2 }, (_, i) => is(i / M2 * LEN, k) ? 1 : 0), F2 = frame();
+    for (let i = 0; i < p.count; i++) { if (!z.getY(i)) continue; const f = z.getX(i) / LEN * M2, a = Math.floor(f), w = f - a, v = j => t[((a + j) % M2 + M2) % M2], laag = Math.min(1, Math.max(0, (v(0) * (1 - w) + v(1) * w))); if (laag <= 0) continue; at(z.getX(i), F2); p.setXYZ(i, p.getX(i) - F2.u.x * 0.95 * laag, p.getY(i) - F2.u.y * 0.95 * laag, p.getZ(i) - F2.u.z * 0.95 * laag); }
+    p.needsUpdate = true; o.geometry.computeVertexNormals(); }
 }

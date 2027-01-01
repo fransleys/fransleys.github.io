@@ -91,6 +91,9 @@ export function maakWei(rnd, props) {
     for (let i = 0; i < 9500; i++) strooi(gr, HALF + 1.1, 24, (x, h, z) => { const a = 0.55 + rnd() * 0.75; zet(gr, x, h - 0.06, z, rnd() * 6.28, a, a * (0.9 + rnd() * 0.6)).k = GK[Math.floor(rnd() * 4)]; });
     for (let i = 0; i < 320; i++) { const kl = fleur[Math.floor(rnd() * 5)]; strooi(bl, HALF + 1.6, 22, (x, h, z) => { for (let k = 0; k < 4 && bl.count < 1100; k++) { const x2 = x + (rnd() - 0.5) * 2.2, z2 = z + (rnd() - 0.5) * 2.2; zet(bl, x2, G.hoogte(x2, z2)[0], z2, rnd() * 6.28, 0.8 + rnd() * 0.7).k = new T.Color(kl); } }); }
     for (const m of [palen, hz, bo, ro, gr, bl]) klaar(m); g.attributes.color.needsUpdate = true;
+    // hoogte van het land zoals het getekend is, voor wie naast de baan loopt
+    const vak = (arr, n, c, h, v) => { const i = Math.min(arr.length - 2, Math.max(0, Math.floor((v - c + h) / (2 * h) * n) + rek)); return [i, Math.min(1, Math.max(0, (v - arr[i]) / (arr[i + 1] - arr[i])))]; };
+    G.land = (x, z) => { const [i, f] = vak(X, nx, mid[0], half[0], x), [j, e] = vak(Z, nz, mid[1], half[1], z), a = j * w + i; return f + e < 1 ? hs[a] + (hs[a + 1] - hs[a]) * f + (hs[a + w] - hs[a]) * e : hs[a + w + 1] + (hs[a + w] - hs[a + w + 1]) * (1 - f) + (hs[a + 1] - hs[a + w + 1]) * (1 - e); };
     return G;
   };
   return Object.assign(bouw, { gm, plG, plM, blG, blM });
