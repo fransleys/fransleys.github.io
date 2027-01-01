@@ -4,13 +4,14 @@ import { bouwPlein, bordje, poortbord, doek, POORTEN, STAL, TENT, KIST, BRON, VE
 import { Unicorn } from './unicorn.js';
 import { Loper } from './loper.js';
 import * as G from './save.js';
+import { Kisten } from './kisten.js';
 const S = G.state, draai = a => Math.atan2(Math.sin(a), Math.cos(a)), klem = T.MathUtils.clamp, v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3();
 const UNI = Object.fromEntries(G.UNICORNS.map(u => [u.id, u.naam]));
 
 export class Plein {
   // roep: { poort(id), neem(soort, id), hint(tekst), knop(tekst | '', soort), stap(op), geluid(naam, volume, toon), vonk(plek, n) }
   constructor(scene, W, me, hue, roep) {
-    this.me = me; this.roep = roep; this.hue = hue; this.b = bouwPlein(W.props, W.rnd); this.W = W; scene.add(this.b.groep); this.t = 0;
+    this.me = me; this.roep = roep; this.hue = hue; this.b = bouwPlein(W.props, W.rnd); this.W = W; scene.add(this.b.groep); this.t = 0; this.kisten = new Kisten(this.b.groep, W, G, roep);
     this.p = { x: 0, z: 30, y: 0, vy: 0, yaw: Math.PI, v: 0 }; this.op = false; this.cam = Math.PI; this.paard = { x: 0, z: 0, yaw: 0, v: 0, komt: false }; this.doel = null; this.dicht = null; this.stil = 0; this.camP = new T.Vector3(); this.camL = new T.Vector3(); this.vlucht = 0;
     this.loper = new Loper(S.ruiter || 'ridder'); scene.add(this.loper.root);
     this.dieren = G.UNICORNS.map((k, i) => { const u = new Unicorn(k.id, 0), s = this.b.stallen[i]; u.root.position.set(s.x, 0.12, s.z); u.root.rotation.y = s.yaw - Math.PI / 2; this.b.groep.add(u.root); return { id: k.id, u, s }; });
@@ -29,7 +30,7 @@ export class Plein {
     this.aan = true; this.b.groep.visible = true; this.dicht = null; this.doel = null; this.paard.komt = false; const p = this.p, g = POORTEN.find(k => k.id === vanaf); p.v = p.vy = p.y = 0; this.stil = 0.8;
     if (g) { p.x = g.x * 0.44; p.z = g.z * 0.44; p.yaw = g.yaw + Math.PI; this.stap(true, true); this.cam = p.yaw; this.vlucht = 0; } else if (vanaf) this.stap(this.op, true);
     else if (!vanaf) { p.x = 0; p.z = 30; p.yaw = this.cam = Math.PI; this.stap(false, true); this.naarStal(); this.vlucht = 3.4; }
-    this.camP.set(0, 0, 0); this.ververs();
+    this.camP.set(0, 0, 0); this.kisten.ververs(); this.ververs();
   }
   naarStal() { const s = this.dieren.find(d => d.id === S.unicorn).s; Object.assign(this.paard, { x: s.x, z: s.z, yaw: s.yaw, v: 0, thuis: true }); }
   // op- of afstappen
@@ -62,6 +63,7 @@ export class Plein {
     if (m > 0.12) p.yaw += draai(wil - p.yaw) * Math.min(1, dt * (this.op ? 6 : 13));
     const top = this.op ? 12.5 : 4.8, w = m > 0.12 ? m * top * (this.op ? 0.55 + 0.45 * Math.max(0, Math.cos(draai(wil - p.yaw))) : 1) : 0; p.v += (w - p.v) * Math.min(1, dt * (this.op ? 3.2 : 9)); if (p.v < 0.05) p.v = 0;
     const ox = p.x, oz = p.z; p.x += Math.sin(p.yaw) * p.v * dt; p.z += Math.cos(p.yaw) * p.v * dt; if (this._botsen(p, this.op ? 0.95 : 0.5) && this.doel) { const wx = p.x - ox, wz = p.z - oz; if (Math.hypot(wx, wz) < p.v * dt * 0.6 && !(this.vast > 0)) { this.vast = 0.7; this.om = (this.om || 1.25) * (Math.random() < 0.25 ? -1 : 1); } }
+    this.kisten.raak(p, this.op ? 0.7 : 0.4); this.kisten.stap(dt, p, () => { if (S.kistUitleg < 4) { S.kistUitleg++; this.roep.hint('Een kist! Spring erop om ze te openen.', 5); } });
     if (p.y > 0 || p.vy > 0) { p.vy -= 23 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) p.vy = 0; }
     // je unicorn komt aangelopen als je roept
     if (!this.op) {

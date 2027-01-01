@@ -18,7 +18,7 @@ export class Voetbal {
   // roep: { stand(a, b, klok, goud), roep(tekst, soort), knoppen(schiet, pas), meter(m | null, midden, breed, dicht), geluid: audio, vonk(p, kleur, spreiding, maat, duur, vy), einde(spel) }
   constructor(scene, W, roep) {
     this.scene = scene; this.W = W; this.roep = roep; this.a = bouwArena(W.props, W.rnd); scene.add(this.a.groep); const g = this.g = new T.Group(); scene.add(g);
-    this.bal = new T.Mesh(W.props.bal.geo, W.props.bal.mat); this.bal.scale.setScalar(BAL); this.bal.castShadow = true; g.add(this.bal);
+    this.bal = new T.Mesh(W.props.bal.geo, W.props.bal.mat); this.bal.scale.setScalar(BAL); this.bal.castShadow = true; this.bal.userData.beweegt = 1; g.add(this.bal);
     const ring = (r0, r1, kleur, a) => { const m = new T.Mesh(new T.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: kleur, transparent: true, opacity: a, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.renderOrder = 1; g.add(m); return m; };
     this.ring = Array.from({ length: 6 }, (_, i) => ring(1.0, 1.28, i < 3 ? WIJ : ZIJ, 0.85)); this.kies = ring(1.42, 1.62, '#ffd84a', 1); this.maat = ring(1.45, 1.75, '#ffffff', 0.9);
     { const v = new T.Shape(); v.moveTo(0, 0); v.lineTo(0.36, 0.5); v.lineTo(-0.36, 0.5); v.closePath(); this.pijl = new T.Mesh(new T.ExtrudeGeometry(v, { depth: 0.2, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2 }).translate(0, 0, -0.1), new T.MeshStandardMaterial({ color: '#ffd84a', emissive: '#ffb020', emissiveIntensity: 0.7, roughness: 0.3 })); g.add(this.pijl); }

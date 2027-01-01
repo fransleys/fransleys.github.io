@@ -35,7 +35,7 @@ function skelet(n) {
 }
 const q0 = new T.Quaternion(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion(), q4 = new T.Quaternion(), rust = V(), doel = V(), ZZ = V(0, 0, 1), sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, mix = (u, v, t) => u + (v - u) * t;
 export class Loper {
-  constructor(n) { this.root = new T.Group(); this.f = Math.random() * 6; this.t = Math.random() * 9; this.w = 0; this.r = 0; this.zwaai = 0; this.zet(n); }
+  constructor(n) { this.root = new T.Group(); this.root.userData.beweegt = 1; this.f = Math.random() * 6; this.t = Math.random() * 9; this.w = 0; this.r = 0; this.zwaai = 0; this.zet(n); }
   zet(n) {
     if (this.n === n) return; if (this.mesh) { this.mesh.removeFromParent(); this.mesh.skeleton.dispose(); this.mat.dispose(); }
     const s = this.s = skelet(n), r = riders[n], bot = (ouder, o, x, y, z) => { const c = new T.Bone(); c.position.set(x - o.x, y - o.y, z - o.z); ouder?.add(c); c.r = V(x, y, z); return c; }; this.n = n;

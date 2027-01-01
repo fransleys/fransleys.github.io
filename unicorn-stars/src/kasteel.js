@@ -3,17 +3,18 @@
 import * as T from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { geefRelief, lokaal, houd, pannenMateriaal, kegelPan, zadelPan } from './relief.js';
+import { zachtBlok } from './pleinbouw.js';
 export const LANG = 48;
 const HL = LANG / 2, BR = 12, HO = 15.5, PO = 7.8, PH = 5.6;   // halve lengte, halve breedte, muurhoogte, halve poort, poort tot waar de boog begint
 const boog = (p, hw, y0, y1, cx = 0) => { p.moveTo(cx - hw, y0); p.lineTo(cx - hw, y1); p.absarc(cx, y1, hw, Math.PI, 0, true); p.lineTo(cx + hw, y0); p.closePath(); return p; };
 
 export function maakKasteel() {
   const kl = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.75, envMapIntensity: 0.7, ...o });
-  const M = { muur: geefRelief(kl('#ffd2b8', { emissive: '#ff9c78', emissiveIntensity: 0.2 }), 'muur'), lijst: geefRelief(kl('#fff6ea', { emissive: '#ffe3c4', emissiveIntensity: 0.22 }), 'lijst'), dak: pannenMateriaal(), goud: kl('#ffc53a', { roughness: 0.25, metalness: 0.35, emissive: '#b86a00', emissiveIntensity: 0.18 }), raam: kl('#ffe39a', { emissive: '#ffb53a', emissiveIntensity: 0.75, roughness: 0.3 }), glas: kl('#d8f6ff', { roughness: 0.05, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }), steen: geefRelief(kl('#c99f90', { roughness: 0.95 }), 'rots'), vloerA: geefRelief(kl('#fff1df', { roughness: 0.35 }), 'vloer'), vloerB: geefRelief(kl('#5bb7bd', { roughness: 0.35 }), 'vloer'), licht: kl('#fff3c4', { emissive: '#ffd45e', emissiveIntensity: 1.5 }), rots: geefRelief(kl('#7a5a78', { flatShading: true, roughness: 1 }), 'rots'), gras: geefRelief(kl('#5fbf8f', { roughness: 0.9 }), 'gras') };
+  const M = { muur: geefRelief(kl('#ffd2b8', { emissive: '#ff9c78', emissiveIntensity: 0.05 }), 'muur'), lijst: geefRelief(kl('#fff6ea', { emissive: '#ffe3c4', emissiveIntensity: 0.06 }), 'lijst'), dak: pannenMateriaal(), goud: kl('#ffc53a', { roughness: 0.25, metalness: 0.35, emissive: '#b86a00', emissiveIntensity: 0.18 }), raam: kl('#ffe39a', { emissive: '#ffb53a', emissiveIntensity: 0.75, roughness: 0.3 }), glas: kl('#d8f6ff', { roughness: 0.05, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }), steen: geefRelief(kl('#c99f90', { roughness: 0.95 }), 'rots'), vloerA: geefRelief(kl('#fff1df', { roughness: 0.35 }), 'vloer'), vloerB: geefRelief(kl('#5bb7bd', { roughness: 0.35 }), 'vloer'), licht: kl('#fff3c4', { emissive: '#ffd45e', emissiveIntensity: 1.5 }), rots: geefRelief(kl('#7a5a78', { flatShading: true, roughness: 1 }), 'rots'), gras: geefRelief(kl('#5fbf8f', { roughness: 0.9 }), 'gras') };
   const VAAN = ['#ff4d6d', '#ff8a3d', '#ffc933', '#4fcf6b', '#22b8dc', '#4a6cff', '#9b55ff'].map(c => kl(c, { side: T.DoubleSide, roughness: 0.8 }));
   const bak = new Map(), mt = new T.Matrix4(), eu = new T.Euler(), q = new T.Quaternion();
   const zet = (mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => { let g = geo.index ? geo.toNonIndexed() : geo.clone(); if (mat.userData.lok) lokaal(g, s); const nodig = houd(mat); for (const n of Object.keys(g.attributes)) if (!nodig.has(n)) g.deleteAttribute(n); g.applyMatrix4(mt.compose(new T.Vector3(x, y, z), q.setFromEuler(eu.set(rx, ry, rz)), typeof s === 'number' ? new T.Vector3(s, s, s) : new T.Vector3(...s))); if (!bak.has(mat)) bak.set(mat, []); bak.get(mat).push(g); };
-  const doos = (mat, x, y, z, a, b, c, ry = 0) => zet(mat, new T.BoxGeometry(a, b, c), x, y, z, 0, ry, 0);
+  const doos = (mat, x, y, z, a, b, c, ry = 0) => zet(mat, zachtBlok(a, b, c), x, y, z, 0, ry, 0);
   const plaat = (vorm, dik) => new T.ExtrudeGeometry(vorm, { depth: dik, bevelEnabled: false, curveSegments: 20 });
   const hoefijzer = r => { const v = new T.Shape(), a0 = -0.95, a1 = Math.PI + 0.95; v.absarc(0, 0, r, a0, a1, false); v.absarc(0, 0, r * 0.62, a1, a0, true); v.closePath(); return new T.ExtrudeGeometry(v, { depth: r * 0.26, bevelEnabled: true, bevelSize: r * 0.05, bevelThickness: r * 0.05, bevelSegments: 2, curveSegments: 24 }); };
 

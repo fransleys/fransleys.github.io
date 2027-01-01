@@ -32,6 +32,11 @@ function maakGrond() {
 
 function canvas(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; }
 
+// bloemetje: vijf blaadjes rond een geel hart, op een steeltje
+function bloem() {
+  const P = [], K = [], tri = (a, b, c, k) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) K.push(...k); }, W1 = [1, 1, 1], H = [1, 0.72, 0.12], S = [0.32, 0.55, 0.2], y = 0.5; for (let i = 0; i < 5; i++) { const a = i * 1.2566, p = (r, d, h) => [Math.cos(a + d) * r, y + h, Math.sin(a + d) * r]; tri(p(0.03, 0, 0), p(0.14, 0.5, 0.03), p(0.21, 0.18, 0.055), W1); tri(p(0.03, 0, 0), p(0.21, 0.18, 0.055), p(0.21, -0.18, 0.055), W1); tri(p(0.03, 0, 0), p(0.21, -0.18, 0.055), p(0.14, -0.5, 0.03), W1); const q = (d, h) => [Math.cos(a + d) * 0.065, y + h, Math.sin(a + d) * 0.065]; tri([0, y + 0.07, 0], q(0.63, 0.03), q(-0.63, 0.03), H); } tri([-0.014, 0, 0], [0.014, 0, 0], [0, y, 0], S); tri([0, 0, -0.014], [0, 0, 0.014], [0, y, 0], S);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 0.3, 1, n.getZ(i) * 0.3); return g;
+}
 export function maakWei(rnd, props) {
   const { boom, huis, rock } = props;
   // gras met zachte vlekken, en rots waar het steil is
@@ -42,7 +47,7 @@ export function maakWei(rnd, props) {
       varying vec3 vW; float gH; ${BULTGL} float gh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float gn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1.,0.)),f.x),mix(gh(i+vec2(0.,1.)),gh(i+vec2(1.,1.)),f.x),f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      { float d=1.-smoothstep(20.,90.,length(vViewPosition)); diffuseColor.rgb*=.86+.28*gn(vW.xz*.16)+d*(gn(vW.xz*1.3)-.5)*.22+d*(gn(vW.xz*vec2(5.,6.))-.5)*.16; gH=d*(gn(vW.xz*1.3)*.17+gn(vW.xz*vec2(5.,6.))*.05); }`)
+      { float d=1.-smoothstep(20.,90.,length(vViewPosition)); vec2 wq=vW.xz+2.2*vec2(gn(vW.xz*.31),gn(vW.xz*.27+9.)); float g1=gn(wq*.13),g2=smoothstep(.3,.7,gn(wq*.55+4.)),g3=smoothstep(.35,.65,gn(wq*vec2(1.5,2.1)+2.)); diffuseColor.rgb*=.87+.22*g1+(.35+.65*d)*(g2-.5)*.10+d*(g3-.5)*.075; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,1.05,.72),smoothstep(.55,.85,gn(wq*.09+20.))*.5); gH=d*(g1*.3+g2*.05+g3*.035); }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bult(normal, gH);');
   };
   const paalG = new T.CylinderGeometry(0.34, 0.4, 1, 8).translate(0, -0.5, 0), paalM = geefRelief(new T.MeshStandardMaterial({ color: '#b07a45', roughness: 0.85 }), 'paal');
@@ -51,8 +56,8 @@ export function maakWei(rnd, props) {
   const pl = [], pn = []; for (const [a, o, h] of [[0, 0, 1], [2.1, 0.13, 0.78], [4.2, 0.12, 0.86]]) { const c = Math.cos(a), s = Math.sin(a); pl.push(c * o - s * 0.085, 0, s * o + c * 0.085, c * o + s * 0.085, 0, s * o - c * 0.085, c * (o + 0.2), h, s * (o + 0.2)); for (let i = 0; i < 3; i++) pn.push(0, 1, 0); }
   const plG = new T.BufferGeometry(); plG.setAttribute('position', new T.Float32BufferAttribute(pl, 3)); plG.setAttribute('normal', new T.Float32BufferAttribute(pn, 3));
   const plM = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: T.DoubleSide, envMapIntensity: 0.5 });
-  plM.onBeforeCompile = s => { s.uniforms.uT = roadTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; varying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y; { vec4 w = instanceMatrix * vec4(0., 0., 0., 1.); transformed.x += position.y * position.y * .22 * sin(uT * 2.2 + w.x * .25 + w.z * .19); }'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .72 + .5 * vH;'); };
-  const blG = new T.CircleGeometry(0.2, 6).rotateX(-Math.PI / 2 + 0.35).translate(0, 0.52, 0), blM = new T.MeshStandardMaterial({ roughness: 0.7, side: T.DoubleSide, emissiveIntensity: 0.2 });
+  plM.onBeforeCompile = s => { s.uniforms.uT = roadTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; varying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y; { vec4 w = instanceMatrix * vec4(0., 0., 0., 1.); transformed.x += position.y * position.y * .22 * sin(uT * 2.2 + w.x * .25 + w.z * .19); }'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .80 + .46 * vH; diffuseColor.r *= .96 + .22 * vH;'); };
+  const blG = bloem(), blM = new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide, vertexColors: true });
   const steen = canvas(128, 128, (x, w, h) => { x.fillStyle = '#b9ab98'; x.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { x.fillStyle = ['#cfc2ae', '#c3b5a1', '#d8ccb9', '#b8a994'][(r * 3 + c * 5) % 4]; x.beginPath(); x.roundRect(c * 32 + (r % 2) * 16 - 14, r * 32 + 2, 28, 28, 7); x.fill(); } }); steen.repeat.set(5, 9);
   const muurM = new T.MeshStandardMaterial({ map: steen, roughness: 0.9 }), dakM = pannenMateriaal({ color: '#ee7448', emissive: '#6b1f08' }), raamM = new T.MeshStandardMaterial({ color: '#ffd46b', emissive: '#ffb52e', emissiveIntensity: 0.6 });
 
@@ -96,5 +101,6 @@ export function maakWei(rnd, props) {
     G.land = (x, z) => { const [i, f] = vak(X, nx, mid[0], half[0], x), [j, e] = vak(Z, nz, mid[1], half[1], z), a = j * w + i; return f + e < 1 ? hs[a] + (hs[a + 1] - hs[a]) * f + (hs[a + w] - hs[a]) * e : hs[a + w + 1] + (hs[a + w] - hs[a + w + 1]) * (1 - f) + (hs[a + 1] - hs[a + w + 1]) * (1 - e); };
     return G;
   };
+  plM.userData.sier = blM.userData.sier = 1;
   return Object.assign(bouw, { gm, plG, plM, blG, blM });
 }

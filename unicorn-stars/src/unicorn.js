@@ -43,7 +43,7 @@ export async function loadUnicorn() {
 }
 export class Unicorn {
   constructor(kind = 'telekinese', hue = 0) {
-    this.root = new T.Group(); this.scaler = new T.Group(); this.scaler.scale.setScalar(2.1); this.root.add(this.scaler);
+    this.root = new T.Group(); this.root.userData.beweegt = 1; this.scaler = new T.Group(); this.scaler.scale.setScalar(2.1); this.root.add(this.scaler);
     this.u = { hue: { value: hue }, glow: { value: 0.25 }, soort: { value: 0 }, da: { value: null }, db: { value: null }, pa: { value: new T.Vector3() }, pb: { value: new T.Vector3() }, gloei: { value: 1 }, tijd: { value: 0 }, kracht: { value: 0 } }; this.air = 0; this.cheer = 0; this.setKind(kind);
   }
   setKind(kind) {

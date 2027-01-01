@@ -3,6 +3,8 @@ import * as T from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { geefRelief } from './relief.js';
 const MUUR = new Set(['vaanB', 'vaanR', 'drieG', 'schild']);   // hangt tegen een muur: de achterkant ligt op z = 0
+// bolle wolk, dezelfde soort als in de regenboogwereld
+export function wolkVorm(rnd) { const l = [], n = 7 + Math.floor(rnd() * 4); for (let i = 0; i < n; i++) { const u = n < 2 ? 0 : i / (n - 1) * 2 - 1, r = (1.15 - Math.abs(u) * 0.55) * (0.8 + rnd() * 0.4); l.push(new T.IcosahedronGeometry(r, 2).scale(1, 0.84, 1).translate(u * 2.5 + (rnd() - 0.5) * 0.5, r * 0.55 + rnd() * 0.25, (rnd() - 0.5) * 1.3)); } return mergeGeometries(l.map(g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; })); }
 export class Decor {
   constructor(g) {
     this.s = {}; this.m = [];
@@ -18,5 +20,5 @@ export class Decor {
     bak.forEach((l, k) => { if (!l.length) return; const m = new T.Mesh(mergeGeometries(l), this.m[k]); m.castShadow = schaduw; m.receiveShadow = true; G.add(m); }); if (vlam.length) G.add(new T.Mesh(mergeGeometries(vlam), this.vuur)); return G;
   }
   // wolken rondom, die traag ronddraaien
-  wolken(rnd, n = 9) { const l = []; for (let i = 0; i < n; i++) { const a = (i + rnd() * 0.6) / n * 6.283, r = 150 + rnd() * 90, s = 9 + rnd() * 11, g = this.s.wolk.geo.clone(); g.scale(s, s * 0.8, s); g.rotateY(rnd() * 6.283); g.translate(Math.sin(a) * r, 46 + rnd() * 46, Math.cos(a) * r); l.push(g); } const m = new T.Mesh(mergeGeometries(l), this.lucht); m.frustumCulled = false; return m; }
+  wolken(rnd, n = 9) { const l = []; let z = 77; const eigen = () => (z = (z * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { const a = (i + rnd() * 0.6) / n * 6.283, r = 150 + rnd() * 90, s = 9 + rnd() * 11, g = wolkVorm(eigen); g.scale(s * 0.42, s * 0.42, s * 0.42); g.rotateY(rnd() * 6.283); g.translate(Math.sin(a) * r, 46 + rnd() * 46, Math.cos(a) * r); l.push(g); } const m = new T.Mesh(mergeGeometries(l), this.lucht); m.frustumCulled = false; return m; }
 }

@@ -130,7 +130,7 @@ export function veldGras(mat, baan, begin) {
   mat.customProgramCacheKey = () => 'veld'; mat.onBeforeCompile = s => {
     s.uniforms.uBaan = { value: new T.Vector2(baan, begin) }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO; uniform vec2 uBaan; float gH; ${BULT} ${RUIS3}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n{ float ver = 1. - smoothstep(14., 42., length(vViewPosition)); vec3 q = vec3(vO.x, 0., vO.z); float strook = mod(floor((vO.x - uBaan.y) / uBaan.x), 2.) * 2. - 1.; diffuseColor.rgb *= 1. - strook * .07; float a = n3(q * vec3(3.2, 1., 7.5)), b = n3(q * vec3(8., 1., 17.) + 3.), c = n3(q * .45); diffuseColor.rgb *= (.88 + .2 * c) * (1. + ver * (.30 * (a - .5) + .34 * (b - .5))); gH = ver * (a * .05 + b * .03); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n{ float ver = 1. - smoothstep(14., 42., length(vViewPosition)); vec3 q = vec3(vO.x, 0., vO.z); float strook = mod(floor((vO.x - uBaan.y) / uBaan.x), 2.) * 2. - 1.; diffuseColor.rgb *= 1. - strook * .07; float a = ver > 0. ? n3(q * vec3(4.2, 1., 9.5)) : .5, c = n3(q * .45); diffuseColor.rgb *= (.90 + .18 * c) * (1. + ver * .34 * (a - .5)); gH = ver * a * .05; }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float k = mod(floor((vO.x - uBaan.y) / uBaan.x), 2.) * 2. - 1.; normal = bult(normalize(normal + (viewMatrix * vec4(-k * .1, 0., 0., 0.)).xyz), gH); }');
   }; return mat;
 }

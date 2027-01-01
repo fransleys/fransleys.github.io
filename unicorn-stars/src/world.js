@@ -28,7 +28,7 @@ export async function buildWorld(scene, renderer) {
   const env = new T.Scene(); env.add(sky.clone()); const pm = new T.PMREMGenerator(renderer); const lucht = [pm.fromScene(env, 0.02, 1, 1000).texture]; sky.material.uniforms.w.value = 1; lucht.push(pm.fromScene(env, 0.02, 1, 1000).texture); sky.material.uniforms.w.value = 0; scene.environment = lucht[0]; scene.environmentIntensity = 0.55; scene.add(sky);
   scene.fog = new T.Fog('#bfe0ff', 110, 380);
   const sun = W.sun = new T.DirectionalLight('#fff1dc', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
-  const hemel = new T.HemisphereLight('#dff0ff', '#d9b8ff', 0.55); scene.add(hemel);
+  const hemel = { groundColor: new T.Color() };   // het omgevingslicht zit in licht.js
 
   // zwevende eilanden, nooit door de baan heen
   const [isl, cas, rock, boom, huis, rotsG, balG, decG] = await Promise.all([prop('eiland'), prop('kasteel'), prop('rots'), prop('boom'), prop('huis'), glb('models/rots-licht.glb'), glb('models/bal.glb'), glb('models/decor.glb')]), rotsL = { mat: rock.mat, geo: geoOf(rotsG) }; { const b = rotsL.geo.boundingBox, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z); rotsL.geo.scale(1 / w, 1 / w, 1 / w); rotsL.geo.computeBoundingBox(); } huis.voor = 0; boom.mat.envMapIntensity = 0.6;

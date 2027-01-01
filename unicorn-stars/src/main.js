@@ -13,6 +13,7 @@ import * as A from './audio.js';
 import * as G from './save.js';
 import { BaanTekenaar, metHeuvels, mini } from './baan.js';
 import { Vallen } from './vallen.js';
+import { beginLicht, bakLicht, sfeerLicht, lichtInfo, ZON as ZONRICHTING } from './licht.js';
 import { TekenScherm, standaard, uitTekst } from './teken.js';
 const $ = id => document.getElementById(id), S = G.state, rondes = () => LEN > 1150 ? 1 : 2, eind = () => START + LEN * rondes(), NEED = 12, SPRONG = 10.4;
 const FOES = [{ naam: 'Storm', lane: -3.3 }, { naam: 'Pip', lane: 1.1 }, { naam: 'Saffier', lane: 3.3 }];
@@ -29,10 +30,10 @@ let raceT = 0;                              // seconden sinds de start
 
 async function init() {
   const cv = $('c');
-  opVoortgang((n, t) => { $('laadbalk').style.setProperty('--p', n / t); }); R = maakRenderer(cv); R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 0.92; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
+  opVoortgang((n, t) => { $('laadbalk').style.setProperty('--p', n / t); }); R = maakRenderer(cv);  R.toneMappingExposure = 0.92; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
   scene = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, 0.25, 900);
   try { await Promise.race([document.fonts.load('800 40px "Baloo 2"'), new Promise(r => setTimeout(r, 2500))]); } catch { /* systeemletter */ }
-  const [, w] = await Promise.all([loadUnicorn(), buildWorld(scene, R)]); W = w; vallen = new Vallen(scene);
+  const [, w] = await Promise.all([loadUnicorn(), buildWorld(scene, R)]); W = w; vallen = new Vallen(scene); beginLicht(R, scene, W.sun);
   me = racer(new Unicorn(S.unicorn, skinHue(S.skin)), { me: true, crystals: 0, energy: 0, power: 0, taken: 0 }); scene.add(me.u.root); me.u.setRider(S.ruiter || 'ridder'); teken();
   foes = FOES.map(f => racer(new Unicorn(['aarde', 'telekinese', 'aarde'][FOES.indexOf(f)], 0), { ...f, foe: true })); foes.forEach(f => { f.u.root.visible = false; scene.add(f.u.root); });
   me.aura = new T.Mesh(new T.SphereGeometry(1, 28, 18), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { a: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec3 n,e; void main(){ n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n,e; uniform float a,t; void main(){ float r=pow(1.-abs(dot(n,e)),2.2); gl_FragColor=vec4(mix(vec3(.55,.3,1.),vec3(.4,.95,1.),r),r*a*.8); }' })); me.aura.visible = false; scene.add(me.aura);
@@ -61,9 +62,13 @@ let plein = null, thuis = false, laatste = null, voet = null, sluip = null, slee
 function menu(van = laatste) {
   paused = false; stopVoetbal(); zetTafel(false); if (me.power || W.cm) resetWorld(); A.playPlein(liedje()); A.hooves(0, 1); Object.assign(me, RUST, { y: 0, v: 0, yaw: 0, vy: 0, power: 0 }); me.u.cheer = 0; me.aura.visible = false; foes.forEach(f => { f.u.root.visible = false; });
   thuis = true; document.body.classList.add('thuis'); W.toon(false); W.sfeer(true); W.licht.visible = false; shake = 0; losStuur(); $('ziel').textContent = duo(); $('melding').textContent = '';
-  if (!(S.gekozen && S.naam && S.ruiter && S.ruiterNaam)) { plein.open('zelfde'); kies(); return; }
-  mode = 'plein'; plein.open(van); drawMenu(); show('hud'); if (van === null) { hint(`Hallo ${S.ruiterNaam}! ${S.naam} staat in de stal.`, 9); if (S.gespeeld > 2 && !S.sterUitleg) { S.sterUitleg = true; G.save(); setTimeout(() => { if (mode === 'plein') hint('Sterren boven de poort: zo vaak telt dat spel nog voor je box. Wissel dus af!', 10); }, 9500); } else if (!S.gekeken) setTimeout(() => { if (mode === 'plein' && !S.gekeken) hint('Sleep over het beeld om rond te kijken.', 7); }, 9500); } else if (S.boxen && van !== 'zelfde') hint('Er staat een box klaar op het plein!', 6); else if (van !== 'zelfde') hint('', 0);
+  if (!(S.gekozen && S.naam && S.ruiter && S.ruiterNaam)) { plein.open('zelfde'); pleinLicht(); kies(); return; }
+  mode = 'plein'; plein.open(van); pleinLicht(); drawMenu(); show('hud'); if (van === null) { hint(`Hallo ${S.ruiterNaam}! ${S.naam} staat in de stal.`, 9); if (S.gespeeld > 2 && !S.sterUitleg) { S.sterUitleg = true; G.save(); setTimeout(() => { if (mode === 'plein') hint('Sterren boven de poort: zo vaak telt dat spel nog voor je box. Wissel dus af!', 10); }, 9500); } else if (!S.gekeken) setTimeout(() => { if (mode === 'plein' && !S.gekeken) hint('Sleep over het beeld om rond te kijken.', 7); }, 9500); } else if (S.boxen && van !== 'zelfde') hint('Er staat een box klaar op het plein!', 6); else if (van !== 'zelfde') hint('', 0);
 }
+// Licht per wereld: kleur van lucht en horizon, en één keer schaduw en hoeken berekenen zodra alles klaarstaat.
+const DAG = { hemel: '#a9c8ff', hemelx: 0.62, kim: '#d8d3ee', kimx: 0.6, bodem: '#9aa86a', bodemx: 0.6, kracht: 0.92, kaats: 0.75 };
+function pleinLicht() { sfeerLicht(DAG); bakLicht(scene, [-82, -4, -125, 82, 40, 78]); }
+function raceLicht() { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let s = 0; s < LEN; s += 4) { at(s, f1); ['x', 'y', 'z'].forEach((k, i) => { a[i] = Math.min(a[i], f1.p[k]); b[i] = Math.max(b[i], f1.p[k]); }); } const r = W.wei ? 45 : 34; sfeerLicht(W.wei ? DAG : { hemel: '#b3c6ff', hemelx: 0.66, kim: '#ffd3e4', kimx: 0.62, bodem: '#e9c9f0', bodemx: 0.62, kracht: 0.95, kaats: 0.8 }); bakLicht(scene, [a[0] - r, a[1] - 24, a[2] - r, b[0] + r, b[1] + 26, b[2] + r], 0.72); }
 const flits = fn => { mode = 'wacht'; $('flits').classList.add('aan'); setTimeout(() => { try { fn(); } catch (e) { console.error(e); try { stopVoetbal(); menu('zelfde'); hint('Oei, dat spel wou niet starten. Herlaad de pagina en probeer opnieuw.', 10); } catch { location.reload(); } } requestAnimationFrame(() => requestAnimationFrame(() => $('flits').classList.remove('aan'))); }, 330); };
 let hintT = 0; function hint(t, sec = 5) { $('raad').textContent = t; $('papa').classList.toggle('aan', !!t); clearTimeout(hintT); if (sec) hintT = setTimeout(() => $('papa').classList.remove('aan'), sec * 1000); }
 const roep = {
@@ -73,6 +78,7 @@ const roep = {
     else if (id === 'bron' && G.upgrade()) { A.play('level', 0.8); if (plein.op) me.u.cheer = 1; else plein.loper.zwaai = 1.5; v3.set(plein.p.x, 1, plein.p.z); burst(v3, 60); hint(`Je unicorn is nu level ${S.level}! Sterkere ${KRACHT[S.unicorn].toLowerCase()} en 2% sneller.`); drawMenu(); }
   },
   neem, hint, geluid: (n, v, r) => A.play(n, v, r),
+  kist(n) { if (n) { A.play('box', 0.45, 1.4); A.play('crystal', 0.6, n > 5 ? 0.8 : 1.1); if (n > 5) A.play('level', 0.5); } else { A.play('bump', 0.3, 0.7); A.beep(196, 0.25, 0.14); setTimeout(() => A.beep(147, 0.35, 0.14), 180); } drawMenu(); },
   knop(t, soort) { const b = $('doe'); b.textContent = t; b.classList.toggle('aan', !!t); b.classList.toggle('dicht', soort === 'dicht'); },
   stap(op) { fluitje(op); if (mode === 'plein') hint(op ? 'Rijd door een poort om een spel te spelen!' : `Roep ${S.naam}, of kies een unicorn in de stal.`, 6); },
 };
@@ -148,7 +154,7 @@ function startVoetbal() {
   while (FORM.extra.length < 2) { const u = new Unicorn('telekinese', 0); scene.add(u.root); FORM.extra.push(u); }
   const hus = arr => arr.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), rs = hus(G.RUITERS.map(r => r.id).filter(r => r !== S.ruiter)), rt = hus(G.RUITERS.map(r => r.id)), srt = hus(G.UNICORNS.map(k => k.id).filter(k => k !== S.unicorn)), hs = hus(G.SKINS.map(s => s.hue));
   me.u.setKind(S.unicorn); me.u.u.hue.value = skinHue(S.skin); me.u.setRider(S.ruiter || 'ridder'); FORM.extra.forEach((u, i) => { u.setKind(srt[i]); u.u.hue.value = 0; u.setRider(rs[i]); }); const teg = hus(G.UNICORNS.map(k => k.id)); foes.forEach((f, i) => { f.u.setKind(teg[i]); f.u.u.hue.value = teg[i] === 'telekinese' ? hs[i] : 0; f.u.setRider(rt[i]); });
-  mode = 'voetbal'; paused = false; voet.begin([me.u, ...FORM.extra, ...foes.map(f => f.u)], { niveau: S.level, druk: S.voetdruk, krachten: [S.unicorn, foes[0].u.kind] }, [S.naam || 'Wij', hus(FORM.tegen)[0]]); A.hooves(0, 1); A.playMusic('race'); $('hud').classList.toggle('tips', (S.voetbal || 0) < 2); $('melding').textContent = ''; show('hud');
+  mode = 'voetbal'; paused = false; voet.begin([me.u, ...FORM.extra, ...foes.map(f => f.u)], { niveau: S.level, druk: S.voetdruk, krachten: [S.unicorn, foes[0].u.kind] }, [S.naam || 'Wij', hus(FORM.tegen)[0]]); sfeerLicht(DAG); bakLicht(scene, [-62, -3, -52, 92, 34, 52]); A.hooves(0, 1); A.playMusic('race'); $('hud').classList.toggle('tips', (S.voetbal || 0) < 2); $('melding').textContent = ''; show('hud');
 }
 // ---------- ontsnappen ----------
 function startSluip() {
@@ -157,7 +163,7 @@ function startSluip() {
     const e = $('kracht'), kl = d.op && d.kracht >= 1; e.style.setProperty('--v', d.kracht.toFixed(3)); z('kk', kl, v => { e.classList.toggle('klaar', v); e.classList.remove('bezig'); if (v && sluip.spel.t > 5) A.play('crystal', 0.4, 1.5); }); } });
   zetTafel(false); thuis = false; document.body.classList.remove('thuis', 'wei', 'opstap'); document.body.classList.add('voetbal', 'sluip'); plein.weg(); hint('', 0); W.toon(false); W.sfeer(false); W.licht.visible = false; me.aura.visible = false; me.power = 0; losStuur(); sleept = null; for (const k of ['st', 'sk', 'sb', 'sa', 'so', 'sv', 'skk', 'pk', 'kk']) delete last[k]; $('schiet').dataset.k = 'Appel'; $('schiet').querySelector('.tip').textContent = 'Sleep om te mikken'; for (const k in KRACHT) $('kracht').classList.toggle(k, S.unicorn === k); $('krachttip').textContent = KRACHT[S.unicorn];
   me.u.setKind(S.unicorn); me.u.u.hue.value = skinHue(S.skin); teken(); const hus = arr => arr.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), srt = hus(G.UNICORNS.map(k => k.id).filter(k => k !== S.unicorn)), hs = hus(G.SKINS.map(s => s.hue)); foes.forEach((f, i) => { f.u.setKind(srt[i]); f.u.u.hue.value = ['telekinese', 'aarde'].includes(srt[i]) ? hs[i] * 0.5 : 0; });
-  mode = 'sluip'; paused = false; sluip.begin({ mijn: me.u, babys: foes.map(f => f.u) }, { druk: S.sluipdruk, soort: S.unicorn, niveau: S.level, ruiter: S.ruiter || 'ridder', naam: S.naam || 'je unicorn' }); A.hooves(0, 1); $('hud').classList.toggle('tips', S.sluip < 2); $('melding').textContent = ''; show('hud');
+  mode = 'sluip'; paused = false; sluip.begin({ mijn: me.u, babys: foes.map(f => f.u) }, { druk: S.sluipdruk, soort: S.unicorn, niveau: S.level, ruiter: S.ruiter || 'ridder', naam: S.naam || 'je unicorn' }); sfeerLicht({ hemel: '#d3d0f2', hemelx: 0.72, kim: '#dccbe2', kimx: 0.62, bodem: '#a394b4', bodemx: 0.5, kracht: 0.95, kaats: 0.7 }); bakLicht(scene, [-16, -1, -16, 84, 14, 72], 0.5); A.hooves(0, 1); $('hud').classList.toggle('tips', S.sluip < 2); $('melding').textContent = ''; show('hud');
   if (S.sluip < 3) { const t = $('racetip'); t.textContent = 'Blijf uit het licht van de harnassen. In het hooi zien ze je niet.'; t.classList.add('aan'); setTimeout(() => { if (!inKerker()) return; t.textContent = 'Gooi een appel om een harnas weg te lokken.'; }, 6500); setTimeout(() => t.classList.remove('aan'), 12500); }
 }
 function eindeSluip(s) {
@@ -165,7 +171,7 @@ function eindeSluip(s) {
   setTimeout(() => { if (mode !== 'finish') return; $('uitslag').textContent = 'Ontsnapt!'; $('uitslagnaam').textContent = `${S.ruiterNaam || 'Jij'} en ${S.naam} zijn vrij${n ? `, met ${n} babyunicorn${n > 1 ? 's' : ''}` : ''}`; $('lastig').textContent = s.gepakt === 0 ? 'Nooit gepakt!' : n < 3 ? `Er ${3 - n === 1 ? 'zit nog 1 babyunicorn' : `zitten nog ${3 - n} babyunicorns`} in de kerker` : ''; $('winst').textContent = p; $('winstk').textContent = n; $('winstw').textContent = n === 1 ? 'babyunicorn' : 'babyunicorns'; $('boxtekst').textContent = boxTekst(p, 'ontsnappen'); A.playPlein(liedje()); show('einde'); }, 2400);
 }
 function inHetDonker(dt) {
-  time += dt; const K = input.keys, kx = (K.arrowright || K.d ? 1 : 0) - (K.arrowleft || K.q || K.a ? 1 : 0), ky = (K.arrowup || K.z || K.w ? 1 : 0) - (K.arrowdown || K.s ? 1 : 0), x = kx || input.x, y = ky || input.y; sluip.stap(dt, x, -y, sleept?.v); const p = sluip.camera(dt, cam, setFov), q = sluip.spel.p; strepen(0, dt); W.particles(dt); A.hooves(q.op && q.v > 3 && sluip.spel.fase !== 'gepakt' ? 0.24 : 0, klem01(0.5 + q.v / 20)); W.sky.position.copy(cam.position); W.sun.target.position.copy(p); W.sun.position.copy(p).add(v1.set(13, 34, 16));
+  time += dt; const K = input.keys, kx = (K.arrowright || K.d ? 1 : 0) - (K.arrowleft || K.q || K.a ? 1 : 0), ky = (K.arrowup || K.z || K.w ? 1 : 0) - (K.arrowdown || K.s ? 1 : 0), x = kx || input.x, y = ky || input.y; sluip.stap(dt, x, -y, sleept?.v); const p = sluip.camera(dt, cam, setFov), q = sluip.spel.p; strepen(0, dt); W.particles(dt); A.hooves(q.op && q.v > 3 && sluip.spel.fase !== 'gepakt' ? 0.24 : 0, klem01(0.5 + q.v / 20)); W.sky.position.copy(cam.position); W.sun.target.position.copy(p); W.sun.position.copy(p).add(ZONRICHTING);
 }
 const klem01 = v => T.MathUtils.clamp(v, 0.5, 1.2);
 function gooiAppel() { const v = sleept?.v; if (v) { const l = Math.hypot(v[0], v[1]); sluip.spel.gooi(v[0], -v[1], 2 + l * 10); } else { const s = sluip.spel; s.gooi(0, 0, 0); } }
@@ -177,7 +183,7 @@ function eindeVoetbal(sp) {
 }
 function opGras(dt) {
   time += dt; const K = input.keys, kx = (K.arrowright || K.d ? 1 : 0) - (K.arrowleft || K.q || K.a ? 1 : 0), ky = (K.arrowup || K.z || K.w ? 1 : 0) - (K.arrowdown || K.s ? 1 : 0); let x = kx || input.x, y = ky || input.y; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-  voet.stap(dt, x, y, sleept && sleept.v); const p = voet.camera(dt, cam, setFov); strepen(0, dt); W.particles(dt * (voet.spel.traag < 0.9 ? 0.4 : 1)); const m = voet.spel.mens; A.hooves(Math.hypot(m.vx, m.vz) > 3 && voet.spel.fase === 'spel' ? 0.22 * voet.spel.traag : 0, 0.95); W.sky.position.copy(cam.position); W.sun.target.position.copy(p); W.sun.position.copy(p).add(v1.set(18, 34, 14));
+  voet.stap(dt, x, y, sleept && sleept.v); const p = voet.camera(dt, cam, setFov); strepen(0, dt); W.particles(dt * (voet.spel.traag < 0.9 ? 0.4 : 1)); const m = voet.spel.mens; A.hooves(Math.hypot(m.vx, m.vz) > 3 && voet.spel.fase === 'spel' ? 0.22 * voet.spel.traag : 0, 0.95); W.sky.position.copy(cam.position); W.sun.target.position.copy(p); W.sun.position.copy(p).add(ZONRICHTING);
 }
 // ---------- eigen parcours ----------
 const MAX_BANEN = 5; let bt = null, btNr = -1;
@@ -299,7 +305,7 @@ function startRace(met = false) {
   const srt = G.UNICORNS.map(k => [k.id, Math.random() + S.unicorns.includes(k.id)]).sort((a, b) => a[1] - b[1]).map(a => a[0]), soort = [srt[0], srt[1], srt[Math.random() < 0.5 ? 0 : 2]];
   foes.forEach((f, i) => { Object.assign(f, RUST, { s: START - 5 - [2.6, 0, 2.6][i], d: f.lane, aim: f.lane, y: 0, vy: 0, v: 0, yaw: 0, boost: 0, stun: 0, ijs: 0, done: 0, skill: (hulpNu() ? 0.943 : 0.913) + S.druk + i * 0.014 + Math.random() * 0.06 }); f.u.setKind(soort[i]); f.u.u.hue.value = G.UNICORNS.findIndex(k => k.id === soort[i]) > 2 ? 0 : soort[i] === 'aarde' ? [0, -0.45, 0.5][(i + Math.floor(Math.random() * 3)) % 3] : hues[i]; f.u.setRider(rs[i % rs.length]); f.fel = rs[i % rs.length] === 'piraat' ? 0.5 : 0.2; f.u.root.visible = !tafel; f.u.cheer = 0; });
   if (tafel) for (const c of W.crystals) { c.on = false; c.back = 1e9; }
-  vallen.leeg(); hulpTelt = false; gevallen = 0; toonHulp(); if (!tafel && !S.hulp && S.stuurUitleg < 3) { S.stuurUitleg++; G.save(); const t = $('racetip'); t.textContent = S.wereld === 'wei' ? 'Stuur mee in de bochten! In het gras ga je traag.' : 'Stuur mee in de bochten, anders val je eraf!'; t.classList.add('aan'); setTimeout(() => t.classList.remove('aan'), 8000); }
+  raceLicht(); vallen.leeg(); hulpTelt = false; gevallen = 0; toonHulp(); if (!tafel && !S.hulp && S.stuurUitleg < 3) { S.stuurUitleg++; G.save(); const t = $('racetip'); t.textContent = S.wereld === 'wei' ? 'Stuur mee in de bochten! In het gras ga je traag.' : 'Stuur mee in de bochten, anders val je eraf!'; t.classList.add('aan'); setTimeout(() => t.classList.remove('aan'), 8000); }
   camP.set(0, 0, 0); kijk.yaw = kijk.kip = 0; Object.assign(rig, RIG0); A.playMusic('race'); show('hud'); $('melding').textContent = ''; $('hud').classList.toggle('tips', S.gespeeld < 2 && !tafel); hud(true);
 }
 const base = () => 15 * (1 + 0.02 * (S.level - 1));
@@ -457,7 +463,7 @@ const toonplek = f => { f.p.set(TOON.x, 0, TOON.z); f.t.set(Math.sin(TOON.yaw), 
 function opPlein(dt) {
   time += dt; roadTime.value = time; if (mode === 'plein' || mode === 'paneel' || mode === 'wacht') { const K = input.keys, kx = (K.arrowright || K.d ? 1 : 0) - (K.arrowleft || K.q || K.a ? 1 : 0), ky = (K.arrowup || K.z || K.w ? 1 : 0) - (K.arrowdown || K.s ? 1 : 0); plein.loper.root.visible = !plein.op; plein.begonnen = true; plein.update(dt, kx || input.x, ky || input.y, mode === 'plein'); plein.camera(dt, cam, setFov); A.hooves(plein.op && plein.p.v > 2 && plein.p.y < 0.05 ? 0.3 : 0, T.MathUtils.clamp(0.5 + plein.p.v / 22, 0.6, 1.2)); v3.set(plein.p.x, 0, plein.p.z); }
   else { plein.loper.root.visible = false; plein.b.pijl.visible = false; me.u.roll = 0; me.u.root.position.set(TOON.x, 0, TOON.z); me.u.root.rotation.set(0, TOON.yaw - Math.PI / 2, 0); me.u.update(dt, 0, 0); camera(dt); v3.set(TOON.x, 0, TOON.z); }
-  me.u.u.glow.value += ((mode === 'teken' ? 0.45 : 0.3) - me.u.u.glow.value) * Math.min(1, dt * 6); strepen(0, dt); W.particles(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(v3); W.sun.position.copy(v3).add(v1.set(18, 34, 14));
+  me.u.u.glow.value += ((mode === 'teken' ? 0.45 : 0.3) - me.u.u.glow.value) * Math.min(1, dt * 6); strepen(0, dt); W.particles(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(v3); W.sun.position.copy(v3).add(ZONRICHTING);
 }
 // Rondkijken tijdens een race: de camera draait om je unicorn en komt na het loslaten vanzelf terug.
 const kijk = { yaw: 0, kip: 0, t: 0, vast: false, nu: 0, som: 0 };
@@ -521,7 +527,7 @@ function step(dt) {
   worldAnim(dt); vallen.wolkjes(dt); pose(me, dt); if (mode !== 'menu' && mode !== 'teken' && !tafel) foes.forEach(f => { pose(f, dt); if (mode === 'finish') f.u.root.visible = f.u.root.position.distanceTo(cam.position) > 4.2; });
   me.u.u.glow.value += ((me.power > 0 || me.steiger > 0 ? 2.6 : me.energy >= NEED ? 1 + Math.sin(time * 6) * 0.5 : mode === 'teken' ? 0.45 : 0.3) - me.u.u.glow.value) * Math.min(1, dt * 6);
   me.u.u.kracht.value += ((me.power > 0 ? 1 : 0) - me.u.u.kracht.value) * Math.min(1, dt * 9); me.aura.visible = me.power > 0 && me.u.kind === 'telekinese'; if (me.aura.visible) { me.aura.position.copy(me.u.root.position); at(me.s, f1); me.aura.position.addScaledVector(f1.u, 1.1); me.aura.scale.setScalar(2.1 + Math.sin(time * 8) * 0.08); me.aura.material.uniforms.a.value = Math.min(1, me.power * 2) * 0.9; }
-  W.particles(dt); camera(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(me.u.root.position); W.sun.position.copy(me.u.root.position).add(v1.set(18, 34, 14)); if (mode === 'race') hud();
+  W.particles(dt); camera(dt); W.sky.position.copy(cam.position); W.sun.target.position.copy(me.u.root.position); W.sun.position.copy(me.u.root.position).add(ZONRICHTING); if (mode === 'race') hud();
 }
-window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, startTafels, startLetters, get plein() { return plein; }, get thuis() { return thuis; }, muziek: A.muziek, ontgrendel: A.unlock, get voet() { return voet; }, startVoetbal, startSluip, get sluip() { return sluip; }, eindeVoetbal, kijk, get reken() { return reken; }, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
+window.__us = { get cam() { return cam; }, get me() { return me; }, get foes() { return foes; }, get W() { return W; }, get mode() { return mode; }, get R() { return R; }, input, step, render: () => R.render(scene, cam), jump, power, startRace, startTafels, startLetters, get plein() { return plein; }, get thuis() { return thuis; }, muziek: A.muziek, ontgrendel: A.unlock, get voet() { return voet; }, startVoetbal, startSluip, lichtInfo, sfeerLicht, get sluip() { return sluip; }, eindeVoetbal, kijk, get reken() { return reken; }, menu, rel, contact, get LEN() { return LEN; }, START, get FINISH() { return eind(); }, laadBaan, state: S, save: G };
 init().catch(e => { console.error(e); window.laadFout('Het laden is mislukt.', e?.message || String(e)); });
