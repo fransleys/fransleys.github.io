@@ -87,7 +87,7 @@ export class Voetbal {
     const l = s.laad; this.mik.visible = !!l; if (l) { const q = s.kwaliteit(), R = s.spreiding(q, hyp(L - m.x, m.z)), kl = R < 1.7 && q === 1 ? '#4dff7a' : R < 3 && q > 0.6 ? '#ffd84a' : '#ff6b5c'; this.mik.position.set(L, l.ay, l.az); for (const o of [this.mikRing, this.mikVlak]) { o.scale.setScalar(R); o.material.color.set(kl); } this.mikStip.material.color.set('#fff'); }
     // net en publiek
     this.bol = (this.bol || 0) * Math.exp(-traag * 3.2); for (const n of this.a.netten) n.material.uniforms.duw.value = 0; if (s.fase === 'doel') this.a.netten[s.laatsteDoel ? 0 : 1].material.uniforms.duw.value = Math.min(1, this.doelT * 9) * this.bol * 0.95; this.doelT = (this.doelT || 0) + traag;
-    this.a.t.value += dt * (l?.dicht ? 0.25 : 1); this.a.feest.value += ((s.fase === 'doel' ? (s.laatsteDoel ? 0.25 : 1) : s.fase === 'einde' ? 0.7 : 0) - this.a.feest.value) * Math.min(1, dt * 5); this.sch = (this.sch || 0) - dt; if (s.fase === 'spel' && !l && this.sch <= 0) { this.sch = 0.5; this.roep.geluid.publiek(0.08 + 0.12 * klem(Math.abs(b.x) / L, 0, 1)); }
+    this.a.wolken.rotation.y += dt * 0.004; this.a.t.value += dt * (l?.dicht ? 0.25 : 1); this.a.feest.value += ((s.fase === 'doel' ? (s.laatsteDoel ? 0.25 : 1) : s.fase === 'einde' ? 0.7 : 0) - this.a.feest.value) * Math.min(1, dt * 5); this.sch = (this.sch || 0) - dt; if (s.fase === 'spel' && !l && this.sch <= 0) { this.sch = 0.5; this.roep.geluid.publiek(0.08 + 0.12 * klem(Math.abs(b.x) / L, 0, 1)); }
   }
   // Van achter je eigen doel het veld in. Vlak voor een schot zakt de camera achter je unicorn, na het schot vliegt ze mee met de bal.
   camera(dt, cam, setFov) {
