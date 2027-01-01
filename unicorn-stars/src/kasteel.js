@@ -2,16 +2,17 @@
 // Lokale maten: x = rijrichting, y = omhoog, z = rechts. De vloer van de baan ligt op y = 0.
 import * as T from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { geefRelief, lokaal, houd, pannenMateriaal, kegelPan, zadelPan } from './relief.js';
 export const LANG = 48;
 const HL = LANG / 2, BR = 12, HO = 15.5, PO = 7.8, PH = 5.6;   // halve lengte, halve breedte, muurhoogte, halve poort, poort tot waar de boog begint
 const boog = (p, hw, y0, y1, cx = 0) => { p.moveTo(cx - hw, y0); p.lineTo(cx - hw, y1); p.absarc(cx, y1, hw, Math.PI, 0, true); p.lineTo(cx + hw, y0); p.closePath(); return p; };
 
 export function maakKasteel() {
   const kl = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.75, envMapIntensity: 0.7, ...o });
-  const M = { muur: kl('#ffd2b8', { emissive: '#ff9c78', emissiveIntensity: 0.2 }), lijst: kl('#fff6ea', { emissive: '#ffe3c4', emissiveIntensity: 0.22 }), dak: kl('#128496', { roughness: 0.45, emissive: '#0a5f78', emissiveIntensity: 0.25 }), goud: kl('#ffc53a', { roughness: 0.25, metalness: 0.35, emissive: '#b86a00', emissiveIntensity: 0.18 }), raam: kl('#ffe39a', { emissive: '#ffb53a', emissiveIntensity: 0.75, roughness: 0.3 }), glas: kl('#d8f6ff', { roughness: 0.05, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }), steen: kl('#c99f90', { roughness: 0.95 }), vloerA: kl('#fff1df', { roughness: 0.35 }), vloerB: kl('#5bb7bd', { roughness: 0.35 }), licht: kl('#fff3c4', { emissive: '#ffd45e', emissiveIntensity: 1.5 }), rots: kl('#7a5a78', { flatShading: true, roughness: 1 }), gras: kl('#5fbf8f', { roughness: 0.9 }) };
+  const M = { muur: geefRelief(kl('#ffd2b8', { emissive: '#ff9c78', emissiveIntensity: 0.2 }), 'muur'), lijst: geefRelief(kl('#fff6ea', { emissive: '#ffe3c4', emissiveIntensity: 0.22 }), 'lijst'), dak: pannenMateriaal(), goud: kl('#ffc53a', { roughness: 0.25, metalness: 0.35, emissive: '#b86a00', emissiveIntensity: 0.18 }), raam: kl('#ffe39a', { emissive: '#ffb53a', emissiveIntensity: 0.75, roughness: 0.3 }), glas: kl('#d8f6ff', { roughness: 0.05, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }), steen: geefRelief(kl('#c99f90', { roughness: 0.95 }), 'rots'), vloerA: geefRelief(kl('#fff1df', { roughness: 0.35 }), 'vloer'), vloerB: geefRelief(kl('#5bb7bd', { roughness: 0.35 }), 'vloer'), licht: kl('#fff3c4', { emissive: '#ffd45e', emissiveIntensity: 1.5 }), rots: geefRelief(kl('#7a5a78', { flatShading: true, roughness: 1 }), 'rots'), gras: geefRelief(kl('#5fbf8f', { roughness: 0.9 }), 'gras') };
   const VAAN = ['#ff4d6d', '#ff8a3d', '#ffc933', '#4fcf6b', '#22b8dc', '#4a6cff', '#9b55ff'].map(c => kl(c, { side: T.DoubleSide, roughness: 0.8 }));
   const bak = new Map(), mt = new T.Matrix4(), eu = new T.Euler(), q = new T.Quaternion();
-  const zet = (mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => { let g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); g.applyMatrix4(mt.compose(new T.Vector3(x, y, z), q.setFromEuler(eu.set(rx, ry, rz)), typeof s === 'number' ? new T.Vector3(s, s, s) : new T.Vector3(...s))); if (!bak.has(mat)) bak.set(mat, []); bak.get(mat).push(g); };
+  const zet = (mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => { let g = geo.index ? geo.toNonIndexed() : geo.clone(); if (mat.userData.lok) lokaal(g, s); const nodig = houd(mat); for (const n of Object.keys(g.attributes)) if (!nodig.has(n)) g.deleteAttribute(n); g.applyMatrix4(mt.compose(new T.Vector3(x, y, z), q.setFromEuler(eu.set(rx, ry, rz)), typeof s === 'number' ? new T.Vector3(s, s, s) : new T.Vector3(...s))); if (!bak.has(mat)) bak.set(mat, []); bak.get(mat).push(g); };
   const doos = (mat, x, y, z, a, b, c, ry = 0) => zet(mat, new T.BoxGeometry(a, b, c), x, y, z, 0, ry, 0);
   const plaat = (vorm, dik) => new T.ExtrudeGeometry(vorm, { depth: dik, bevelEnabled: false, curveSegments: 20 });
   const hoefijzer = r => { const v = new T.Shape(), a0 = -0.95, a1 = Math.PI + 0.95; v.absarc(0, 0, r, a0, a1, false); v.absarc(0, 0, r * 0.62, a1, a0, true); v.closePath(); return new T.ExtrudeGeometry(v, { depth: r * 0.26, bevelEnabled: true, bevelSize: r * 0.05, bevelThickness: r * 0.05, bevelSegments: 2, curveSegments: 24 }); };
@@ -61,7 +62,7 @@ export function maakKasteel() {
   const toren = (x, z, r, h, dak, vlag, y0 = -1.2) => {
     zet(M.muur, new T.CylinderGeometry(r, r * 1.08, h - y0, 20), x, (h + y0) / 2, z); zet(M.lijst, new T.CylinderGeometry(r * 1.32, r * 1.02, 1.5, 20), x, h + 0.2, z); zet(M.lijst, new T.TorusGeometry(r * 1.06, 0.24, 6, 24), x, h * 0.55, z, Math.PI / 2);
     for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; doos(M.lijst, x + Math.cos(a) * r * 1.22, h + 1.5, z + Math.sin(a) * r * 1.22, 0.62, 1.1, 0.62, -a); }
-    zet(M.dak, new T.ConeGeometry(r * 1.14, dak, 20), x, h + 0.9 + dak / 2, z); zet(M.dak, new T.CylinderGeometry(r * 1.13, r * 1.42, 0.9, 20), x, h + 1.2, z); zet(M.goud, new T.SphereGeometry(0.42, 12, 8), x, h + dak + 1.1, z); zet(M.goud, new T.CylinderGeometry(0.06, 0.06, 3, 5), x, h + dak + 2.6, z);
+    zet(M.dak, kegelPan(new T.ConeGeometry(r * 1.14, dak, 20), r * 1.14, dak), x, h + 0.9 + dak / 2, z); zet(M.dak, kegelPan(new T.CylinderGeometry(r * 1.13, r * 1.42, 0.9, 20), r * 1.3, 1.1), x, h + 1.2, z); zet(M.goud, new T.SphereGeometry(0.42, 12, 8), x, h + dak + 1.1, z); zet(M.goud, new T.CylinderGeometry(0.06, 0.06, 3, 5), x, h + dak + 2.6, z);
     const v = new T.Shape(); v.moveTo(0, 0); v.lineTo(-2.6, -0.65); v.lineTo(0, -1.3); v.closePath(); zet(VAAN[vlag], new T.ShapeGeometry(v), x, h + dak + 4, z, 0, 0.5);
     for (const [hh, a] of [[0.78, 0], [0.78, 2.1], [0.78, 4.2], [0.36, 1.05], [0.36, 3.14], [0.36, 5.2]]) zet(M.raam, new T.CapsuleGeometry(0.5, 1.5, 4, 10), x + Math.cos(a) * r * 1.01, h * hh, z + Math.sin(a) * r * 1.01, 0, -a, 0, [0.35, 1, 1]);
   };
@@ -69,7 +70,7 @@ export function maakKasteel() {
   // zijvleugels
   for (const [x, z, a, b, h] of [[13, -BR - 6.4, 15, 10, 12], [-13, BR + 7, 15, 11, 10]]) {
     doos(M.muur, x, (h - 1.2) / 2, z, a, h + 1.2, b); doos(M.lijst, x, h + 0.2, z, a + 1.2, 0.7, b + 1.2);
-    const d = new T.Shape(); d.moveTo(-b / 2 - 0.7, 0); d.quadraticCurveTo(-b * 0.18, 2.2, 0, 6.2); d.quadraticCurveTo(b * 0.18, 2.2, b / 2 + 0.7, 0); d.closePath(); zet(M.dak, plaat(d, a + 1), x - (a + 1) / 2, h + 0.5, z, 0, Math.PI / 2); doos(M.goud, x, h + 6.7, z, a + 1.2, 0.3, 0.3);
+    const d = new T.Shape(); d.moveTo(-b / 2 - 0.7, 0); d.quadraticCurveTo(-b * 0.18, 2.2, 0, 6.2); d.quadraticCurveTo(b * 0.18, 2.2, b / 2 + 0.7, 0); d.closePath(); zet(M.dak, zadelPan(plaat(d, a + 1)), x - (a + 1) / 2, h + 0.5, z, 0, Math.PI / 2); doos(M.goud, x, h + 6.7, z, a + 1.2, 0.3, 0.3);
     const k = Math.sign(z); for (let i = 0; i < 3; i++) for (const y of h > 11 ? [2.8, 7.6] : [4.6]) { const rx = x - a / 2 + (i + 0.5) * a / 3, v = boog(new T.Shape(), 0.95, 0, 2); zet(M.raam, new T.ShapeGeometry(v), rx, y, z + k * (b / 2 + 0.06), 0, k > 0 ? 0 : Math.PI); const l = boog(new T.Shape(), 1.25, -0.25, 2); l.holes.push(boog(new T.Path(), 0.93, 0, 2)); zet(M.lijst, plaat(l, 0.3), rx, y, z + k * (b / 2) - (k > 0 ? 0 : 0.3)); }
   }
   // sokkel tot in de grond

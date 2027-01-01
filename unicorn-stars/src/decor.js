@@ -1,11 +1,12 @@
 // Decorstukken van Kay Lousberg (KayKit Medieval Hexagon Pack en Dungeon Remastered, CC0), samengepakt in models/decor.glb.
 import * as T from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { geefRelief } from './relief.js';
 const MUUR = new Set(['vaanB', 'vaanR', 'drieG', 'schild']);   // hangt tegen een muur: de achterkant ligt op z = 0
 export class Decor {
   constructor(g) {
     this.s = {}; this.m = [];
-    g.scene.traverse(o => { if (!o.isMesh) return; const k = o.material.name === 'zaal' ? 1 : 0; if (!this.m[k]) { const t = o.material.map; t.anisotropy = 4; this.m[k] = new T.MeshStandardMaterial({ map: t, roughness: 0.8, metalness: 0, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.09, envMapIntensity: 0.8 }); }
+    g.scene.traverse(o => { if (!o.isMesh) return; const k = o.material.name === 'zaal' ? 1 : 0; if (!this.m[k]) { const t = o.material.map; t.anisotropy = 4; this.m[k] = new T.MeshStandardMaterial({ map: t, roughness: 0.8, metalness: 0, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.09, envMapIntensity: 0.8 }); geefRelief(this.m[k], 'steen'); }
       const q = new T.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) { const a = o.geometry.attributes[n], f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); q.setAttribute(n, new T.BufferAttribute(f, a.itemSize)); } q.setIndex(o.geometry.index); q.computeBoundingBox(); const b = q.boundingBox;
       if (o.name === 'wieken') { this.as = b.getCenter(new T.Vector3()); q.translate(-this.as.x, -this.as.y, -this.as.z); } else if (o.name !== 'molen') q.translate(-(b.min.x + b.max.x) / 2, -b.min.y, MUUR.has(o.name) ? -b.min.z : -(b.min.z + b.max.z) / 2); this.s[o.name] = { geo: q, k }; });
     this.lucht = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#e6eeff', emissiveIntensity: 0.6, fog: false });

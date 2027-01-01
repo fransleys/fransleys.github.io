@@ -11,7 +11,7 @@ const geoOf = g => { let m; g.scene.updateMatrixWorld(true); g.scene.traverse(o 
 async function prop(name) {
   const [g, map] = await Promise.all([glb(`models/${name}.glb`), tex(`models/${name}-color.jpg`, true)]);
   const geo = geoOf(g), b = geo.boundingBox, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z); geo.scale(1 / w, 1 / w, 1 / w); geo.computeBoundingBox();
-  return { geo, mat: new T.MeshStandardMaterial({ map, roughness: 0.8 }) };
+  return { geo, mat: new T.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 2.2, roughness: 0.8 }) };
 }
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
 

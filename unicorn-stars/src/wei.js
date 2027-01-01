@@ -1,5 +1,6 @@
 // De groene wereld: glooiend grasland dat de vorm van de baan volgt, met bomen, huisjes, rotsen en meertjes.
 import * as T from 'three';
+import { BULTGL, geefRelief, pannenMateriaal, kegelPan } from './relief.js';
 import { LEN, HALF, at, frame, inZone, kasteel, gaten, torens, TH, roadTime } from './track.js';
 const F = frame(), sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const ruis = (x, z) => Math.sin(x * 0.031 + 1.3) * Math.cos(z * 0.027 - 0.7) + 0.55 * Math.sin(x * 0.071 - z * 0.052 + 2.1) + 0.3 * Math.cos(x * 0.13 + z * 0.117);
@@ -38,12 +39,13 @@ export function maakWei(rnd, props) {
   gm.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; float gh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+      varying vec3 vW; float gH; ${BULTGL} float gh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float gn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1.,0.)),f.x),mix(gh(i+vec2(0.,1.)),gh(i+vec2(1.,1.)),f.x),f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      { float d=1.-smoothstep(20.,90.,length(vViewPosition)); diffuseColor.rgb*=.86+.28*gn(vW.xz*.16)+d*(gn(vW.xz*1.3)-.5)*.22+d*(gn(vW.xz*vec2(5.,6.))-.5)*.16; }`);
+      { float d=1.-smoothstep(20.,90.,length(vViewPosition)); diffuseColor.rgb*=.86+.28*gn(vW.xz*.16)+d*(gn(vW.xz*1.3)-.5)*.22+d*(gn(vW.xz*vec2(5.,6.))-.5)*.16; gH=d*(gn(vW.xz*1.3)*.17+gn(vW.xz*vec2(5.,6.))*.05); }`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bult(normal, gH);');
   };
-  const paalG = new T.CylinderGeometry(0.34, 0.4, 1, 8).translate(0, -0.5, 0), paalM = new T.MeshStandardMaterial({ color: '#a8713d', roughness: 0.85 });
+  const paalG = new T.CylinderGeometry(0.34, 0.4, 1, 8).translate(0, -0.5, 0), paalM = geefRelief(new T.MeshStandardMaterial({ color: '#b07a45', roughness: 0.85 }), 'paal');
   const waterM = new T.MeshStandardMaterial({ color: '#3fb4dd', roughness: 0.08, metalness: 0.1, envMapIntensity: 1.6, transparent: true, opacity: 0.9 });
   // grasplukjes die meebewegen in de wind
   const pl = [], pn = []; for (const [a, o, h] of [[0, 0, 1], [2.1, 0.13, 0.78], [4.2, 0.12, 0.86]]) { const c = Math.cos(a), s = Math.sin(a); pl.push(c * o - s * 0.085, 0, s * o + c * 0.085, c * o + s * 0.085, 0, s * o - c * 0.085, c * (o + 0.2), h, s * (o + 0.2)); for (let i = 0; i < 3; i++) pn.push(0, 1, 0); }
@@ -52,7 +54,7 @@ export function maakWei(rnd, props) {
   plM.onBeforeCompile = s => { s.uniforms.uT = roadTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; varying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y; { vec4 w = instanceMatrix * vec4(0., 0., 0., 1.); transformed.x += position.y * position.y * .22 * sin(uT * 2.2 + w.x * .25 + w.z * .19); }'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .72 + .5 * vH;'); };
   const blG = new T.CircleGeometry(0.2, 6).rotateX(-Math.PI / 2 + 0.35).translate(0, 0.52, 0), blM = new T.MeshStandardMaterial({ roughness: 0.7, side: T.DoubleSide, emissiveIntensity: 0.2 });
   const steen = canvas(128, 128, (x, w, h) => { x.fillStyle = '#b9ab98'; x.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { x.fillStyle = ['#cfc2ae', '#c3b5a1', '#d8ccb9', '#b8a994'][(r * 3 + c * 5) % 4]; x.beginPath(); x.roundRect(c * 32 + (r % 2) * 16 - 14, r * 32 + 2, 28, 28, 7); x.fill(); } }); steen.repeat.set(5, 9);
-  const muurM = new T.MeshStandardMaterial({ map: steen, roughness: 0.9 }), dakM = new T.MeshStandardMaterial({ color: '#d2603a', roughness: 0.7 }), raamM = new T.MeshStandardMaterial({ color: '#ffd46b', emissive: '#ffb52e', emissiveIntensity: 0.6 });
+  const muurM = new T.MeshStandardMaterial({ map: steen, roughness: 0.9 }), dakM = pannenMateriaal({ color: '#ee7448', emissive: '#6b1f08' }), raamM = new T.MeshStandardMaterial({ color: '#ffd46b', emissive: '#ffb52e', emissiveIntensity: 0.6 });
 
   const bouw = B => {
     const G = maakGrond(), eigen = m => { m.userData.eigen = 1; return m; }, tc = new T.Color(), mid = [(G.lo[0] + G.hi[0]) / 2, (G.lo[1] + G.hi[1]) / 2], half = [(G.hi[0] - G.lo[0]) / 2 + 85, (G.hi[1] - G.lo[1]) / 2 + 85];
@@ -76,7 +78,7 @@ export function maakWei(rnd, props) {
     // palen onder alles wat boven de grond uitsteekt
     const palen = inst(paalG, paalM); for (let s = 0; s < LEN && palen.count < 416; s += 8.5) { at(s, F); if (F.u.y < 0.5 || gaten.some(o => s > o[0] - 1 && s < o[1] + 1)) continue; for (const k of [-1, 1]) { const x = F.p.x + F.r.x * k * (HALF + 0.1), z = F.p.z + F.r.z * k * (HALF + 0.1), y = F.p.y + F.r.y * k * (HALF + 0.1) - 0.5, h = G.hoogte(x, z)[0]; if (y - h < 1.6 || G.P.some(p => p.y < y - 2 && Math.hypot(p.x - x, p.z - z) < HALF + 1.6)) continue; zet(palen, x, y, z, 0, 1, y - h + 1.5, 1); } }
     // een stenen toren in de spiraal
-    for (const p of torens) { const y0 = p.y - TH / 2, y = Math.min(y0, G.hoogte(p.x, p.z)[0]) - 1, h = y0 + TH + 9 - y, t = eigen(new T.Mesh(new T.CylinderGeometry(3.7, 4.5, h, 18).translate(0, h / 2, 0), muurM)), r = eigen(new T.Mesh(new T.CylinderGeometry(5, 4.4, 2.4, 18).translate(0, h, 0), muurM)), k = eigen(new T.Mesh(new T.ConeGeometry(5.9, 9.5, 18).translate(0, h + 5.8, 0), dakM)); for (const o of [t, r, k]) { o.position.set(p.x, y, p.z); B.add(o); } for (let i = 0; i < 9; i++) { const a = i * 2.2, f = eigen(new T.Mesh(new T.CapsuleGeometry(0.55, 1.1, 4, 8), raamM)), hh = 6 + i * (h - 9) / 9, rr = 4.5 - 0.8 * hh / h; f.scale.z = 0.35; f.position.set(p.x + Math.sin(a) * rr, y + hh, p.z + Math.cos(a) * rr); f.rotation.y = a; B.add(f); } bezet.push([p.x, p.z, 24]); }
+    for (const p of torens) { const y0 = p.y - TH / 2, y = Math.min(y0, G.hoogte(p.x, p.z)[0]) - 1, h = y0 + TH + 9 - y, t = eigen(new T.Mesh(new T.CylinderGeometry(3.7, 4.5, h, 18).translate(0, h / 2, 0), muurM)), r = eigen(new T.Mesh(new T.CylinderGeometry(5, 4.4, 2.4, 18).translate(0, h, 0), muurM)), k = eigen(new T.Mesh(kegelPan(new T.ConeGeometry(5.9, 9.5, 18), 5.9, 9.5).translate(0, h + 5.8, 0), dakM)); for (const o of [t, r, k]) { o.position.set(p.x, y, p.z); B.add(o); } for (let i = 0; i < 9; i++) { const a = i * 2.2, f = eigen(new T.Mesh(new T.CapsuleGeometry(0.55, 1.1, 4, 8), raamM)), hh = 6 + i * (h - 9) / 9, rr = 4.5 - 0.8 * hh / h; f.scale.z = 0.35; f.position.set(p.x + Math.sin(a) * rr, y + hh, p.z + Math.cos(a) * rr); f.rotation.y = a; B.add(f); } bezet.push([p.x, p.z, 24]); }
     // huisjes, bomen en rotsen, nooit op de baan of in het water
     const plek = (r, van, tot, vlak) => { for (let i = 0; i < 60; i++) { const s = rnd() * LEN; at(s, F); const k = rnd() < 0.5 ? -1 : 1, a = Math.hypot(F.r.x, F.r.z) || 1, l = van + r + rnd() * rnd() * (tot - van), x = F.p.x + F.r.x / a * k * l, z = F.p.z + F.r.z / a * k * l; if (bezet.some(b => Math.hypot(b[0] - x, b[1] - z) < b[2] + r) || G.meren.some(m => G.inMeer(m, x, z) < 1.2 + r / 40) || G.P.some(p => Math.hypot(p.x - x, p.z - z) < r + HALF + 2.2)) continue; const h = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(o => G.hoogte(x + o[0] * 0.8, z + o[1] * 0.8)[0]), laag = Math.min(...h); if (Math.max(...h) - laag > vlak) continue; let dichtst = G.P[0], bd = 1e9; for (const p of G.P) { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < bd) { bd = e; dichtst = p; } } return { x, z, y: laag, naar: Math.atan2(dichtst.x - x, dichtst.z - z) }; } return null; };
     const by = k => k.geo.boundingBox.min.y, hz = inst(huis.geo, huis.mat), bo = inst(boom.geo, boom.mat), ro = inst(rock.geo, rock.mat);

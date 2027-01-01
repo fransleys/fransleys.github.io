@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { BULTGL, geefRelief } from './relief.js';
 export const HALF = 5;                       // halve breedte van de baan
 // Een plan: punten [x, y, z] van een gesloten baan, en loopings of schroeven op plek u (0 tot 1).
 export const STANDAARD = { pts: [[0, 30, 0], [77, 31, -4], [138, 22, 20], [165, 5, 75], [130, 2, 123], [73, 17, 130], [37, 25, 101], [2, 13, 84], [-37, 2, 110], [-90, 14, 114], [-128, 31, 73], [-114, 37, 26], [-66, 32, 0]], stunts: [{ k: 'sprong', u: 0.1133 }, { k: 'looping', u: 0.33 }, { k: 'schroef', u: 0.59 }, { k: 'toren', u: 0.8233, kant: 1 }] };
@@ -124,7 +125,7 @@ export function buildTrack(wei) {
     mat.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 ru; attribute float rz; varying vec2 vR; varying float vZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = ru; vZ = rz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec2 vR; varying float vZ; float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        varying vec2 vR; varying float vZ; float pH; ${BULTGL} float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 p = vec2((vR.x - .5) * 10., vR.y); float ver = 1. - smoothstep(.03, .25, fwidth(vR.y));
@@ -133,12 +134,14 @@ export function buildTrack(wei) {
           vec2 c = vec2(p.x * 1.1, p.y * .8), id = floor(c), f = fract(c) - .5; float z = h21(id); f -= vec2(h21(id + 3.) - .5, z - .5) * .5; zand *= 1. - .16 * step(.72, z) * smoothstep(.05, .0, abs(length(f * vec2(1., .8)) - .16)) * step(f.y, .08) * ver;
           float rand = abs(p.x) + 1.1 * (vn(vec2(vR.y * .9, sign(p.x) * 7.)) - .5) + .5 * (vn(p * 3.) - .5); vec3 gras = mix(vec3(.24, .50, .13), vec3(.42, .68, .22), vn(p * 1.6)); zand = mix(zand, gras, smoothstep(3.95, 4.45, rand));
           float b = vR.y / 1.15, pl = floor(b), pf = fract(b); vec3 hout = mix(vec3(.60, .36, .17), vec3(.78, .52, .27), h21(vec2(pl, 3.))); hout *= .9 + .2 * vn(vec2(p.x * 1.2 + pl * 9., pf * 9. + pl)) * ver; hout *= mix(1., smoothstep(0., .07, min(pf, 1. - pf)) * .5 + .5, ver); hout *= 1. - .5 * ver * smoothstep(.09, .04, length(vec2(abs(p.x) - 4.4, (pf - .5) * 1.15)));
-          diffuseColor.rgb = mix(zand, hout, step(.5, vZ)); }`);
+          diffuseColor.rgb = mix(zand, hout, step(.5, vZ)); float spoor = smoothstep(.75, .15, min(abs(p.x - 1.5), abs(p.x + 1.5)));
+          pH = ver * mix(vn(p * 2.2) * .07 + vn(p * 9.) * .02 - spoor * .09 + smoothstep(3.9, 4.6, rand) * .14, .05 * smoothstep(0., .09, min(pf, 1. - pf)) + .02 * vn(vec2(p.x * 1.2 + pl * 9., pf * 9. + pl)), step(.5, vZ)); }`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bult(normal, pH);');
     };
   }
   const road = new T.Mesh(geo, mat); road.receiveShadow = true; g.add(road);
   // randen en onderkant
-  const edge = wei ? new T.MeshStandardMaterial({ color: '#b07a45', roughness: 0.85, envMapIntensity: 0.6 }) : new T.MeshStandardMaterial({ color: '#fff6ff', roughness: 0.25, emissive: '#c9a6ff', emissiveIntensity: 0.18 });
+  const edge = wei ? geefRelief(new T.MeshStandardMaterial({ color: '#b98350', roughness: 0.9, envMapIntensity: 0.6 }), 'rots') : new T.MeshStandardMaterial({ color: '#fff6ff', roughness: 0.25, emissive: '#c9a6ff', emissiveIntensity: 0.18 });
   const prof = side => {
     const pts = [[HALF - 0.05, 0], [HALF + 0.05, 0.42], [HALF + 0.55, 0.42], [HALF + 0.65, -0.55], [0, -1.15]], vv = [], ii = [], m = pts.length;
     for (let i = 0; i <= N; i++) for (const [x, y] of pts) { const k = i % N; q.copy(pos[k]).addScaledVector(right[k], side * x).addScaledVector(up[k], y); vv.push(q.x, q.y, q.z); }
